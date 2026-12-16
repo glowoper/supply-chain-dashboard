@@ -104,10 +104,10 @@
       (a.target ? ' → ' + esc(a.target) : '') + (a.memo ? ' — ' + esc(a.memo) : '') + ' <span class="pill">' + esc(a.status) + '</span>' +
       (a.status !== '취소' && !a.applied && (a.user === S.user.id || S.user.role === '관리자') ? ' <button class="btn ghost small" data-undo="' + esc(a.id) + '">되돌리기</button>' : '') + '</div>').join('');
     const names = '<datalist id="dl">' + S.data.itemNames.map((n) => '<option value="' + esc(n) + '">').join('') + '</datalist>';
-    return '<div class="card issue" data-id="' + esc(i.id) + '"><h3>' + pill + ' [' + esc(i.type) + '] ' + esc(i.store) + ' · ' + esc(i.name) + '</h3>' +
-      '<div class="why">' + esc(i.why) + ' (처음 발견 ' + esc(i.first) + ')' + (i.cand ? ' · 후보: ' + esc(i.cand) : '') + '</div>' +
+    return '<div class="card issue" data-id="' + esc(i.id) + '"><h3>' + pill + ' ' + esc(i.question || ('[' + i.type + '] ' + i.store + ' · ' + i.name)) + '</h3>' +
+      '<div class="why">근거: ' + esc(i.why) + ' · ' + esc(i.type) + ' · 처음 발견 ' + esc(i.first) + '</div>' +
       '<div class="hist">' + hh + '</div>' +
-      '<div class="row"><select class="ch"><option value="">답변 선택…</option><option value="same">같은 품목이다(연결)</option><option value="discontinued">단종</option><option value="paused">일시단종</option><option value="exclude">제외(상품 아님·집계 안 함)</option><option value="free">직접 쓰기(주관식, 검토 대기)</option></select>' +
+      '<div class="row"><select class="ch"><option value="">답변 선택…</option><option value="same">기존 품목과 같아요 (이름만 다름)</option><option value="discontinued">단종됐어요</option><option value="paused">잠시 단종(일시단종)이에요</option><option value="exclude">상품이 아니라서 집계에서 빼주세요</option><option value="free">직접 설명할게요 (검토 대기)</option></select>' +
       '<input type="text" class="tg hidden" list="dl" placeholder="연결할 품목(목록에서 선택)">' +
       '<textarea class="memo" rows="2" maxlength="1000" placeholder="메모(주관식은 필수)"></textarea>' +
       '<button class="btn send">답변 저장</button></div><div class="err"></div>' + names + '</div>';
