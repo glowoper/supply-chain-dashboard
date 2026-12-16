@@ -64,7 +64,8 @@
           (i.recoNote ? '<div class="note">' + esc(i.recoNote) + '</div>' : '');
       }
       const open = S.open[i.name];
-      return '<tr class="item" data-n="' + esc(i.name) + '"><td>' + (i.popular ? '<span class="star" title="인기상품(판매수량 기여도 상위 10)">★</span> ' : '') + esc(i.name) + '</td>' +
+      return '<tr class="item" data-n="' + esc(i.name) + '"><td>' + (i.popular ? '<span class="star" title="인기상품(판매수량 기여도 상위 10)">★</span> ' : '') + esc(i.name) +
+        (i.deliveryOnly ? ' <span class="pill wait" title="성수에서는 팔지 않고 더현대·신촌에 납품하는 품목">납품 전용</span>' : '') + '</td>' +
         '<td class="recocell">' + reco + '</td>' +
         '<td>' + fmt(s.supply) + '</td><td>' + fmt(s.sold) + '</td><td>' + fmt(s.waste) + '</td><td class="hide-m">' + rate + '</td></tr>' +
         (open ? '<tr class="detail"><td colspan="6">' + detail(i) + '</td></tr>' : '');
@@ -92,7 +93,9 @@
     const dow = wd(i.recoDay);
     const brows = (i.recoBasis || []).map((b) => '<tr><td>' + md(b.d) + '</td><td>' + fmt(b.supply) + '</td><td>' + fmt(b.sold) + '</td><td>' + fmt(b.waste) + '</td><td>' + fmt(b.deliv) + '</td><td>' +
       (b.soldout === 'Y' ? '<span class="pill warn">품절</span>' : b.soldout === 'N' ? '' : '<span class="na">-</span>') + '</td><td><b>' + fmt(b.demand) + '</b></td></tr>').join('');
-    const how = i.recoWithDeliv
+    const how = i.deliveryOnly
+      ? '성수에서는 팔지 않고 <b>더현대·신촌에 납품하는 품목</b>입니다(두 매장 최근 14일 판매 ' + fmt(i.otherSold14) + '개). 같은 요일 최근 ' + (i.recoBasis || []).length + '회의 납품출고 평균 ' + fmt(i.recoDeliv) + '개에 3% 여유를 더했습니다.' + (i.recoWithDeliv ? '' : ' 제빵은 납품이 별도 탭이라 추천 수량이 없습니다.')
+      : i.recoWithDeliv
       ? '제과 품목이라 시트 생산 칸에는 <b>더현대·신촌 납품분이 포함</b>됩니다. 추천 ' + fmt(i.recoQty) + ' = 성수 판매분 ' + fmt(i.recoSungsu) + ' + 납품(같은 요일 평균) ' + fmt(i.recoDeliv) + '.'
       : '제빵 품목이라 시트 생산 칸에는 <b>성수 몫만</b> 적고 납품은 별도 탭에 적습니다.' + (i.recoDeliv > 0 ? ' 같은 요일 납품 평균은 ' + fmt(i.recoDeliv) + '개입니다.' : '');
     const basis = i.recoQty == null ? '<div class="card" style="margin:0 0 10px">같은 요일(' + dow + ') 자료가 2회 미만이라 추천 수량을 계산하지 못했습니다. 공급(생산·입고)이나 폐기가 비어 있거나 새 품목일 수 있습니다.</div>' :
