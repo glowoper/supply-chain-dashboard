@@ -52,18 +52,27 @@
     const rows = list.map((i) => {
       const s = i.sum14;
       const rate = s.wasteRate == null ? '<span class="na">-</span>' : (s.wasteRate * 100).toFixed(1) + '%';
-      const reco = i.recoQty == null ? '<span class="na">-</span>' :
-        '<span class="reco">' + fmt(i.recoQty) + '</span>' + (i.recoSoldoutDays ? ' <span class="pill warn" title="같은 요일 최근 4회 중 품절 횟수 — 실제 수요가 더 컸을 수 있음">품절 ' + i.recoSoldoutDays + '</span>' : '');
+      let reco;
+      if (i.recoQty == null) {
+        reco = '<span class="na">자료 부족</span>';
+      } else {
+        const diff = i.recoAvgSupply == null ? null : Math.round(i.recoQty - i.recoAvgSupply);
+        reco = '<span class="reco big">' + fmt(i.recoQty) + '</span>' +
+          (diff == null ? '' : '<div class="note">최근 같은 요일 공급 평균 ' + fmt(Math.round(i.recoAvgSupply)) + ' 대비 <b class="' + (diff > 0 ? 'up' : diff < 0 ? 'down' : '') + '">' + (diff > 0 ? '+' : '') + diff + '</b></div>') +
+          (i.recoNote ? '<div class="note">' + esc(i.recoNote) + '</div>' : '');
+      }
       const open = S.open[i.name];
       return '<tr class="item" data-n="' + esc(i.name) + '"><td>' + (i.popular ? '<span class="star" title="인기상품(판매수량 기여도 상위 10)">★</span> ' : '') + esc(i.name) + '</td>' +
-        '<td>' + fmt(s.supply) + '</td><td>' + fmt(s.sold) + '</td><td>' + fmt(s.waste) + '</td><td class="hide-m">' + rate + '</td><td>' + reco + '</td></tr>' +
+        '<td class="recocell">' + reco + '</td>' +
+        '<td>' + fmt(s.supply) + '</td><td>' + fmt(s.sold) + '</td><td>' + fmt(s.waste) + '</td><td class="hide-m">' + rate + '</td></tr>' +
         (open ? '<tr class="detail"><td colspan="6">' + detail(i) + '</td></tr>' : '');
     }).join('');
     $('#v-items').innerHTML =
       '<div class="tools"><input type="text" id="q" placeholder="품목 검색" value="' + esc(S.q) + '">' +
       '<label class="chk" style="margin:0"><input type="checkbox" id="pop"' + (S.popOnly ? ' checked' : '') + '> ★ 인기상품만</label></div>' +
-      '<div class="scroll"><table><thead><tr><th>품목</th><th>공급<br><span class="note">최근14일</span></th><th>판매</th><th>폐기</th><th class="hide-m">폐기율</th>' +
-      '<th>D+2 추천<br><span class="note">' + esc(list[0] ? list[0].recoDay.slice(5).replace('-', '/') + '(' + wd(list[0].recoDay) + ')' : '') + ' 참고</span></th></tr></thead><tbody>' +
+      '<div class="scroll"><table><thead><tr><th>품목</th>' +
+      '<th>D+2 생산 추천<br><span class="note">' + esc(list[0] ? list[0].recoDay.slice(5).replace('-', '/') + '(' + wd(list[0].recoDay) + ') 총 수량 · 참고' : '') + '</span></th>' +
+      '<th>공급<br><span class="note">최근14일</span></th><th>판매</th><th>폐기</th><th class="hide-m">폐기율</th></tr></thead><tbody>' +
       (rows || '<tr><td colspan="6" class="na">해당하는 품목이 없습니다.</td></tr>') + '</tbody></table></div>';
     $('#q').oninput = (e) => { S.q = e.target.value; const p = e.target.selectionStart; renderItems(); const q2 = $('#q'); q2.focus(); q2.setSelectionRange(p, p); };
     $('#pop').onchange = (e) => { S.popOnly = e.target.checked; renderItems(); };
@@ -78,7 +87,14 @@
       return '<tr><td>' + md(x.d) + '</td><td>' + fmt(x.supply) + '</td><td>' + fmt(x.sold) + '</td><td>' + fmt(x.waste) + '</td><td>' +
         (x.soldout === 'Y' ? '<span class="pill warn">품절</span>' : x.soldout === 'N' ? '' : '<span class="na">-</span>') + '</td></tr>';
     }).join('');
-    return '<div class="note" style="margin-bottom:6px">공급가액 ' + fmt(i.price) + ' · 원가 ' + fmt(i.cost) + '</div>' +
+    const dow = wd(i.recoDay);
+    const brows = (i.recoBasis || []).map((b) => '<tr><td>' + md(b.d) + '</td><td>' + fmt(b.supply) + '</td><td>' + fmt(b.sold) + '</td><td>' + fmt(b.waste) + '</td><td>' +
+      (b.soldout === 'Y' ? '<span class="pill warn">품절</span>' : b.soldout === 'N' ? '' : '<span class="na">-</span>') + '</td><td><b>' + fmt(b.demand) + '</b></td></tr>').join('');
+    const basis = i.recoQty == null ? '<div class="card" style="margin:0 0 10px">같은 요일(' + dow + ') 자료가 2회 미만이라 추천 수량을 계산하지 못했습니다. 공급(생산·입고)이나 폐기가 비어 있거나 새 품목일 수 있습니다.</div>' :
+      '<div class="card" style="margin:0 0 10px"><b>추천 ' + fmt(i.recoQty) + '개는 이렇게 계산했습니다</b>' +
+      '<div class="note" style="margin:4px 0 8px">같은 요일(' + dow + ') 최근 ' + i.recoBasis.length + '회의 “수요”를 평균 내고 3% 여유를 더해 올림. 수요 = 품절 없던 날은 판매량 그대로, 품절 있던 날은 판매량과 품절 없던 날 평균 중 큰 값(모두 품절이면 판매량×1.1).</div>' +
+      '<div class="scroll"><table class="dtable"><thead><tr><th>날짜</th><th>공급</th><th>판매</th><th>폐기</th><th>품절</th><th>수요로 본 값</th></tr></thead><tbody>' + brows + '</tbody></table></div></div>';
+    return basis + '<div class="note" style="margin-bottom:6px">최근 28일 · 공급가액 ' + fmt(i.price) + ' · 원가 ' + fmt(i.cost) + '</div>' +
       '<div class="scroll"><table class="dtable"><thead><tr><th>날짜</th><th>공급</th><th>판매</th><th>폐기</th><th>품절</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
   }
 
