@@ -95,7 +95,13 @@
       return wline + '<div class="card" style="margin:0 0 10px"><b>' + day + ' 작업량</b> 수요대로 만들면 총 공수 <b>' + fmt(L.totalRaw) + '</b> · 이 날 주방 근무표가 없어 한도를 계산하지 못했습니다.</div>';
     }
     let t = '<b>' + day + ' 작업량</b> 주방 ' + L.headcount + '명 · 수요대로 만들면 총 공수 <b>' + fmt(L.totalRaw) + '</b>';
-    if (!L.limit) t += ' · <span class="na">1인당 하루 공수(한도)가 아직 정해지지 않아 추천 수량은 조정하지 않았습니다.</span>';
+    if (!L.limit) {
+      t += ' · <span class="na">1인당 하루 공수(한도)가 아직 정해지지 않아 추천 수량은 조정하지 않았습니다.</span>';
+      if (L.perPersonNow != null && L.typical) {
+        const dv = Math.round((L.perPersonNow / L.typical.median - 1) * 100);
+        t += '<div class="note">1인당 공수 <b>' + fmt(L.perPersonNow) + '</b> — 최근 ' + L.typical.days + '일 평소 중앙값 ' + fmt(L.typical.median) + '(범위 ' + fmt(L.typical.min) + '~' + fmt(L.typical.max) + ') 대비 <b class="' + (dv > 10 ? 'up' : '') + '">' + (dv > 0 ? '+' : '') + dv + '%</b>' + (dv > 10 ? ' · 평소보다 작업량이 많은 날입니다' : '') + '</div>';
+      }
+    }
     else {
       t += ' · 한도 ' + fmt(L.limit) + ' (1인당 ' + L.perPerson + ')';
       t += L.adjusted ? ' → <b class="down">공수 때문에 일부 줄여 ' + fmt(L.total) + '</b>' + (L.stillOver ? ' (최소 유지율 때문에 아직 한도 초과)' : '') : ' → 한도 안이라 줄이지 않았습니다.';
