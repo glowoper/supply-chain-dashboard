@@ -61,6 +61,7 @@
           (diff == null ? '' : '<div class="note">최근 같은 요일 공급 평균 ' + fmt(Math.round(i.recoAvgSupply)) + ' 대비 <b class="' + (diff > 0 ? 'up' : diff < 0 ? 'down' : '') + '">' + (diff > 0 ? '+' : '') + diff + '</b></div>') +
           (i.recoWithDeliv ? '<div class="note">성수 판매분 ' + fmt(i.recoSungsu) + ' + 납품 ' + fmt(i.recoDeliv) + '</div>'
             : (i.recoDeliv > 0 ? '<div class="note">성수 몫만 · 납품은 별도 탭(중앙값 ' + fmt(i.recoDeliv) + ')</div>' : '')) +
+          (i.recoCut ? '<div class="note">수요대로 ' + fmt(i.recoRaw) + ' → 공수 한도 때문에 <b class="down">-' + fmt(i.recoCut) + '</b> (공수 ' + i.gongsu + ')</div>' : '') +
           (i.recoNote ? '<div class="note">' + esc(i.recoNote) + '</div>' : '');
       }
       const open = S.open[i.name];
@@ -70,7 +71,7 @@
         '<td>' + fmt(s.supply) + '</td><td>' + fmt(s.sold) + '</td><td>' + fmt(s.waste) + '</td><td class="hide-m">' + rate + '</td></tr>' +
         (open ? '<tr class="detail"><td colspan="6">' + detail(i) + '</td></tr>' : '');
     }).join('');
-    $('#v-items').innerHTML =
+    $('#v-items').innerHTML = laborCard(d.labor) +
       '<div class="tools"><input type="text" id="q" placeholder="품목 검색" value="' + esc(S.q) + '">' +
       '<label class="chk" style="margin:0"><input type="checkbox" id="pop"' + (S.popOnly ? ' checked' : '') + '> ★ 인기상품만</label></div>' +
       '<div class="scroll"><table><thead><tr><th>품목</th>' +
@@ -82,6 +83,24 @@
     document.querySelectorAll('#v-items tr.item').forEach((tr) => {
       tr.onclick = () => { const n = tr.dataset.n; S.open[n] = !S.open[n]; renderItems(); };
     });
+  }
+
+  // ───── 공수(작업량) 요약 ─────
+  function laborCard(L) {
+    if (!L) return '';
+    const day = L.day.slice(5).replace('-', '/') + '(' + wd(L.day) + ')';
+    if (!L.headcount) {
+      return '<div class="card" style="margin:0 0 10px"><b>' + day + ' 작업량</b> 수요대로 만들면 총 공수 <b>' + fmt(L.totalRaw) + '</b> · 이 날 주방 근무표가 없어 한도를 계산하지 못했습니다.</div>';
+    }
+    let t = '<b>' + day + ' 작업량</b> 주방 ' + L.headcount + '명 · 수요대로 만들면 총 공수 <b>' + fmt(L.totalRaw) + '</b>';
+    if (!L.limit) t += ' · <span class="na">1인당 하루 공수(한도)가 아직 정해지지 않아 추천 수량은 조정하지 않았습니다.</span>';
+    else {
+      t += ' · 한도 ' + fmt(L.limit) + ' (1인당 ' + L.perPerson + ')';
+      t += L.adjusted ? ' → <b class="down">공수 때문에 일부 줄여 ' + fmt(L.total) + '</b>' + (L.stillOver ? ' (최소 유지율 때문에 아직 한도 초과)' : '') : ' → 한도 안이라 줄이지 않았습니다.';
+    }
+    if (L.noInfo && L.noInfo.length) t += '<div class="note">공수 정보가 없어 계산에서 뺀 품목: ' + L.noInfo.map(esc).join(', ') + '</div>';
+    t += '<div class="note">총 공수 = Σ 수량 × 공수(원가·공수 시트값, 품목 간 상대 난이도)</div>';
+    return '<div class="card" style="margin:0 0 10px">' + t + '</div>';
   }
 
   function detail(i) {
@@ -96,10 +115,10 @@
     const how = i.deliveryOnly
       ? '성수에서는 팔지 않고 <b>더현대·신촌에 납품하는 품목</b>입니다(두 매장 최근 14일 판매 ' + fmt(i.otherSold14) + '개). 같은 요일 최근 ' + (i.recoBasis || []).length + '회의 납품출고 중앙값 ' + fmt(i.recoDeliv) + '개에 3% 여유를 더했습니다.' + (i.recoWithDeliv ? '' : ' 제빵은 납품이 별도 탭이라 추천 수량이 없습니다.')
       : i.recoWithDeliv
-      ? '제과 품목이라 시트 생산 칸에는 <b>더현대·신촌 납품분이 포함</b>됩니다. 추천 ' + fmt(i.recoQty) + ' = 성수 판매분 ' + fmt(i.recoSungsu) + ' + 납품(같은 요일 중앙값) ' + fmt(i.recoDeliv) + '.'
+      ? '제과 품목이라 시트 생산 칸에는 <b>더현대·신촌 납품분이 포함</b>됩니다. 추천 ' + fmt(i.recoRaw) + ' = 성수 판매분 ' + fmt(i.recoSungsu) + ' + 납품(같은 요일 중앙값) ' + fmt(i.recoDeliv) + '.'
       : '제빵 품목이라 시트 생산 칸에는 <b>성수 몫만</b> 적고 납품은 별도 탭에 적습니다.' + (i.recoDeliv > 0 ? ' 같은 요일 납품 중앙값은 ' + fmt(i.recoDeliv) + '개입니다.' : '');
     const basis = i.recoQty == null ? '<div class="card" style="margin:0 0 10px">같은 요일(' + dow + ') 자료가 2회 미만이라 추천 수량을 계산하지 못했습니다. 공급(생산·입고)이나 폐기가 비어 있거나 새 품목일 수 있습니다.</div>' :
-      '<div class="card" style="margin:0 0 10px"><b>추천 ' + fmt(i.recoQty) + '개는 이렇게 계산했습니다</b>' +
+      '<div class="card" style="margin:0 0 10px"><b>추천 ' + fmt(i.recoRaw) + '개는 이렇게 계산했습니다</b>' +
       '<div class="note" style="margin:4px 0 8px">같은 요일(' + dow + ') 최근 ' + i.recoBasis.length + '회의 “수요”의 중앙값에 3% 여유를 더해 올림. 수요 = 품절 없던 날은 판매량 그대로, 품절 있던 날은 판매량과 품절 없던 날 평균 중 큰 값(모두 품절이면 판매량×1.1).</div>' +
       '<div class="scroll"><table class="dtable"><thead><tr><th>날짜</th><th>공급</th><th>판매</th><th>폐기</th><th>납품출고</th><th>품절</th><th>수요로 본 값</th></tr></thead><tbody>' + brows + '</tbody></table></div></div>';
     return basis + '<div class="note" style="margin-bottom:6px">최근 28일 · 공급가액 ' + fmt(i.price) + ' · 원가 ' + fmt(i.cost) + '</div><div class="note" style="margin:0 0 8px">' + how + '</div>' +
