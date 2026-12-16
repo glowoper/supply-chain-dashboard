@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>공급망 대시보드 · 로그인</title>
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div class="login">
+  <form class="box" id="f" autocomplete="on">
+    <h1>공급망 대시보드</h1>
+    <p class="sub">ETF 성수 · D+2 생산량 결정</p>
+
+    <div id="login">
+      <label for="id">아이디</label>
+      <input type="text" id="id" name="username" autocomplete="username" autocapitalize="off" required>
+      <label for="pw">비밀번호</label>
+      <input type="password" id="pw" name="password" autocomplete="current-password" required>
+      <label class="chk"><input type="checkbox" id="rem"> 이 기기에서 로그인 유지</label>
+    </div>
+
+    <div id="change" class="hidden">
+      <p class="note">처음 로그인하셨습니다. 새 비밀번호를 정해 주세요(8자 이상).</p>
+      <label for="np">새 비밀번호</label>
+      <input type="password" id="np" autocomplete="new-password">
+      <label for="np2">새 비밀번호 확인</label>
+      <input type="password" id="np2" autocomplete="new-password">
+    </div>
+
+    <button class="btn block" id="go" type="submit">로그인</button>
+    <div class="err" id="err" role="alert"></div>
+  </form>
+</div>
+<script src="js/config.js"></script>
+<script src="js/api.js"></script>
+<script src="js/login.js"></script>
+</body>
+</html>

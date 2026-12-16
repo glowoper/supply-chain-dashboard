@@ -1,0 +1,201 @@
+// 대시보드 화면. 데이터는 로그인 후 서버(data.get)에서만 받는다. 화면에 넣는 문자열은 모두 esc() 처리.
+(function () {
+  const $ = (s, el) => (el || document).querySelector(s);
+  const S = { data: null, answers: [], user: null, tab: 'items', open: {}, q: '', popOnly: false, issueType: '' };
+  const WD = ['일', '월', '화', '수', '목', '금', '토'];
+  const CHOICE = { same: '같은 품목', discontinued: '단종', paused: '일시단종', exclude: '제외', free: '주관식' };
+  const fmt = (v) => (v == null ? '<span class="na">-</span>' : Number(v).toLocaleString('ko-KR'));
+  const wd = (iso) => WD[new Date(iso + 'T00:00:00').getDay()];
+  const md = (iso) => iso.slice(5).replace('-', '/') + '(' + wd(iso) + ')';
+
+  const sess = Auth.get();
+  if (!sess) { location.replace('login.html'); return; }
+  S.user = sess.user;
+
+  async function boot() {
+    $('#who').textContent = S.user.name + ' · ' + S.user.role;
+    if (S.user.role === '관리자') $('#admintab').classList.remove('hidden');
+    const [d, a] = await Promise.all([Api.call('data.get'), Api.call('answers.list')]);
+    if (!d.ok) { $('#banner').innerHTML = '<b>' + esc(Api.msg(d.error)) + '</b>'; return; }
+    S.data = d.data;
+    S.answers = a.ok ? a.answers : [];
+    renderBanner();
+    renderAll();
+  }
+
+  function renderBanner() {
+    const d = S.data;
+    $('#banner').innerHTML =
+      '<div><b>입력 기준일 ' + esc(d.inputEnd) + '</b> <span>(공급·폐기·추천 계산 기준, 이후는 미입력)</span></div>' +
+      '<div><b>판매 기준일 ' + esc(d.salesEnd) + '</b> <span>(인기상품 기준)</span></div>' +
+      '<div><span>데이터 갱신 ' + esc(d.generated) + ' · ' + esc(d.start) + '부터</span></div>';
+  }
+
+  function openIssues() {
+    return S.data.issues.filter((i) => !resolved(i.id));
+  }
+  function activeAnswers(id) { return S.answers.filter((a) => a.issueId === id && a.status !== '취소'); }
+  function resolved(id) { return activeAnswers(id).find((a) => a.choice !== 'free'); }
+
+  function renderAll() {
+    const n = openIssues().length;
+    const b = $('#ibadge'); b.textContent = n; b.classList.toggle('hidden', !n);
+    renderItems(); renderIssues(); renderFactory();
+    if (S.user.role === '관리자') renderAdmin();
+  }
+
+  // ───── 품목 ─────
+  function renderItems() {
+    const d = S.data;
+    const q = S.q.trim().toLowerCase();
+    const list = d.items.filter((i) => (!S.popOnly || i.popular) && (!q || i.name.toLowerCase().includes(q)));
+    const rows = list.map((i) => {
+      const s = i.sum14;
+      const rate = s.wasteRate == null ? '<span class="na">-</span>' : (s.wasteRate * 100).toFixed(1) + '%';
+      const reco = i.recoQty == null ? '<span class="na">-</span>' :
+        '<span class="reco">' + fmt(i.recoQty) + '</span>' + (i.recoSoldoutDays ? ' <span class="pill warn" title="같은 요일 최근 4회 중 품절 횟수 — 실제 수요가 더 컸을 수 있음">품절 ' + i.recoSoldoutDays + '</span>' : '');
+      const open = S.open[i.name];
+      return '<tr class="item" data-n="' + esc(i.name) + '"><td>' + (i.popular ? '<span class="star" title="인기상품(판매수량 기여도 상위 10)">★</span> ' : '') + esc(i.name) + '</td>' +
+        '<td>' + fmt(s.supply) + '</td><td>' + fmt(s.sold) + '</td><td>' + fmt(s.waste) + '</td><td class="hide-m">' + rate + '</td><td>' + reco + '</td></tr>' +
+        (open ? '<tr class="detail"><td colspan="6">' + detail(i) + '</td></tr>' : '');
+    }).join('');
+    $('#v-items').innerHTML =
+      '<div class="tools"><input type="text" id="q" placeholder="품목 검색" value="' + esc(S.q) + '">' +
+      '<label class="chk" style="margin:0"><input type="checkbox" id="pop"' + (S.popOnly ? ' checked' : '') + '> ★ 인기상품만</label></div>' +
+      '<div class="scroll"><table><thead><tr><th>품목</th><th>공급<br><span class="note">최근14일</span></th><th>판매</th><th>폐기</th><th class="hide-m">폐기율</th>' +
+      '<th>D+2 추천<br><span class="note">' + esc(list[0] ? list[0].recoDay.slice(5).replace('-', '/') + '(' + wd(list[0].recoDay) + ')' : '') + ' 참고</span></th></tr></thead><tbody>' +
+      (rows || '<tr><td colspan="6" class="na">해당하는 품목이 없습니다.</td></tr>') + '</tbody></table></div>';
+    $('#q').oninput = (e) => { S.q = e.target.value; const p = e.target.selectionStart; renderItems(); const q2 = $('#q'); q2.focus(); q2.setSelectionRange(p, p); };
+    $('#pop').onchange = (e) => { S.popOnly = e.target.checked; renderItems(); };
+    document.querySelectorAll('#v-items tr.item').forEach((tr) => {
+      tr.onclick = () => { const n = tr.dataset.n; S.open[n] = !S.open[n]; renderItems(); };
+    });
+  }
+
+  function detail(i) {
+    const rows = i.days.slice().reverse().map((x) => {
+      if (!x.filled) return '<tr class="missing"><td>' + md(x.d) + '</td><td colspan="4">미입력 (공급 또는 폐기가 아직 비어 있음)</td></tr>';
+      return '<tr><td>' + md(x.d) + '</td><td>' + fmt(x.supply) + '</td><td>' + fmt(x.sold) + '</td><td>' + fmt(x.waste) + '</td><td>' +
+        (x.soldout === 'Y' ? '<span class="pill warn">품절</span>' : x.soldout === 'N' ? '' : '<span class="na">-</span>') + '</td></tr>';
+    }).join('');
+    return '<div class="note" style="margin-bottom:6px">공급가액 ' + fmt(i.price) + ' · 원가 ' + fmt(i.cost) + '</div>' +
+      '<div class="scroll"><table class="dtable"><thead><tr><th>날짜</th><th>공급</th><th>판매</th><th>폐기</th><th>품절</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+  }
+
+  // ───── 특이사항 ─────
+  function renderIssues() {
+    const types = Array.from(new Set(S.data.issues.map((i) => i.type)));
+    const list = S.data.issues.filter((i) => !S.issueType || i.type === S.issueType);
+    const open = list.filter((i) => !resolved(i.id)), done = list.filter((i) => resolved(i.id));
+    $('#v-issues').innerHTML =
+      '<div class="tools"><select id="itype"><option value="">전체 유형</option>' + types.map((t) => '<option' + (t === S.issueType ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select>' +
+      '<span class="note" style="align-self:center">답이 필요한 것 ' + open.length + '건 · 처리됨 ' + done.length + '건. 선택형 답은 바로 표시되고, 마스터 파일 반영은 다음 새벽 갱신에서 이뤄집니다.</span></div>' +
+      open.concat(done).map(issueCard).join('') || '<div class="card na">특이사항이 없습니다.</div>';
+    $('#itype').onchange = (e) => { S.issueType = e.target.value; renderIssues(); };
+    document.querySelectorAll('#v-issues .issue').forEach(bindIssue);
+  }
+
+  function issueCard(i) {
+    const hist = S.answers.filter((a) => a.issueId === i.id);
+    const res = resolved(i.id);
+    const pill = res ? '<span class="pill ok">처리됨: ' + esc(CHOICE[res.choice]) + (res.target ? ' → ' + esc(res.target) : '') + '</span>'
+      : (activeAnswers(i.id).length ? '<span class="pill wait">검토 대기</span>' : (i.isNew ? '<span class="pill new">신규</span>' : '<span class="pill warn">답 필요</span>'));
+    const hh = hist.map((a) => '<div>' + esc(a.name) + ' · ' + esc((a.ts || '').slice(0, 16).replace('T', ' ')) + ' · <b>' + esc(CHOICE[a.choice] || a.choice) + '</b>' +
+      (a.target ? ' → ' + esc(a.target) : '') + (a.memo ? ' — ' + esc(a.memo) : '') + ' <span class="pill">' + esc(a.status) + '</span>' +
+      (a.status !== '취소' && !a.applied && (a.user === S.user.id || S.user.role === '관리자') ? ' <button class="btn ghost small" data-undo="' + esc(a.id) + '">되돌리기</button>' : '') + '</div>').join('');
+    const names = '<datalist id="dl">' + S.data.itemNames.map((n) => '<option value="' + esc(n) + '">').join('') + '</datalist>';
+    return '<div class="card issue" data-id="' + esc(i.id) + '"><h3>' + pill + ' [' + esc(i.type) + '] ' + esc(i.store) + ' · ' + esc(i.name) + '</h3>' +
+      '<div class="why">' + esc(i.why) + ' (처음 발견 ' + esc(i.first) + ')' + (i.cand ? ' · 후보: ' + esc(i.cand) : '') + '</div>' +
+      '<div class="hist">' + hh + '</div>' +
+      '<div class="row"><select class="ch"><option value="">답변 선택…</option><option value="same">같은 품목이다(연결)</option><option value="discontinued">단종</option><option value="paused">일시단종</option><option value="exclude">제외(상품 아님·집계 안 함)</option><option value="free">직접 쓰기(주관식, 검토 대기)</option></select>' +
+      '<input type="text" class="tg hidden" list="dl" placeholder="연결할 품목(목록에서 선택)">' +
+      '<textarea class="memo" rows="2" maxlength="1000" placeholder="메모(주관식은 필수)"></textarea>' +
+      '<button class="btn send">답변 저장</button></div><div class="err"></div>' + names + '</div>';
+  }
+
+  function bindIssue(card) {
+    const id = card.dataset.id, issue = S.data.issues.find((x) => x.id === id);
+    const ch = $('.ch', card), tg = $('.tg', card), err = $('.err', card);
+    ch.onchange = () => tg.classList.toggle('hidden', ch.value !== 'same');
+    $('.send', card).onclick = async (ev) => {
+      err.textContent = '';
+      if (!ch.value) { err.textContent = '답변을 먼저 선택하세요.'; return; }
+      ev.target.disabled = true;
+      const r = await Api.call('answers.submit', { issueId: id, choice: ch.value, target: tg.value, memo: $('.memo', card).value, meta: { type: issue.type, store: issue.store, name: issue.name } });
+      ev.target.disabled = false;
+      if (!r.ok) { err.textContent = Api.msg(r.error); return; }
+      await reloadAnswers();
+    };
+    card.querySelectorAll('[data-undo]').forEach((b) => {
+      b.onclick = async () => {
+        if (!confirm('이 답변을 취소할까요? (기록은 남습니다)')) return;
+        const r = await Api.call('answers.undo', { answerId: b.dataset.undo });
+        if (!r.ok) { err.textContent = Api.msg(r.error); return; }
+        await reloadAnswers();
+      };
+    });
+  }
+
+  async function reloadAnswers() {
+    const a = await Api.call('answers.list');
+    if (a.ok) S.answers = a.answers;
+    renderAll();
+  }
+
+  // ───── 공장 입고 ─────
+  function renderFactory() {
+    const rows = S.data.factory.slice().sort((a, b) => (a.d < b.d ? 1 : -1)).map((f) =>
+      '<tr><td>' + md(f.d) + '</td><td>' + esc(f.cat) + '</td><td>' + esc(f.menu) + '</td><td>' + fmt(f.qty) + '</td><td style="white-space:normal;text-align:left" class="hide-m">' + esc(f.to) + '</td></tr>').join('');
+    $('#v-factory').innerHTML = '<div class="note" style="margin:8px 0">청안 입고 기록(최근 28일). 소금빵 생지는 품목별로 쪼개지 않고 계열 합계로 보여줍니다.</div>' +
+      '<div class="scroll"><table><thead><tr><th>입고일</th><th>분류</th><th>청안 메뉴</th><th>수량</th><th class="hide-m">쓰이는 판매 품목</th></tr></thead><tbody>' +
+      (rows || '<tr><td colspan="5" class="na">입고 기록이 없습니다.</td></tr>') + '</tbody></table></div>';
+  }
+
+  // ───── 계정 관리(관리자) ─────
+  async function renderAdmin() {
+    const r = await Api.call('accounts.list');
+    const el = $('#v-admin');
+    if (!r.ok) { el.innerHTML = '<div class="card err">' + esc(Api.msg(r.error)) + '</div>'; return; }
+    el.innerHTML = '<div class="scroll"><table><thead><tr><th>아이디</th><th>이름</th><th>구분</th><th>상태</th><th></th></tr></thead><tbody>' +
+      r.accounts.map((a) => '<tr><td>' + esc(a.id) + '</td><td>' + esc(a.name) + '</td><td>' + esc(a.role) + '</td><td>' + (a.active ? '사용' : '중지') + (a.mustChange ? ' · 임시비번' : '') + '</td>' +
+        '<td><button class="btn ghost small" data-reset="' + esc(a.id) + '">비번 초기화</button> <button class="btn ghost small" data-act="' + esc(a.id) + '" data-on="' + (a.active ? 0 : 1) + '">' + (a.active ? '중지' : '사용') + '</button></td></tr>').join('') +
+      '</tbody></table></div>' +
+      '<form class="card" id="addf"><b>계정 추가</b><div class="row"><input type="text" id="aid" placeholder="아이디(영소문자·숫자)"><input type="text" id="anm" placeholder="이름"><select id="arl"><option>매장</option><option>본사</option><option>관리자</option></select><input type="text" id="apw" placeholder="임시 비밀번호(8자 이상)"><button class="btn">추가</button></div><div class="err" id="aerr"></div></form>';
+    $('#addf').onsubmit = async (e) => {
+      e.preventDefault();
+      const x = await Api.call('accounts.add', { id: $('#aid').value, name: $('#anm').value, role: $('#arl').value, tempPw: $('#apw').value });
+      if (!x.ok) { $('#aerr').textContent = x.message || Api.msg(x.error); return; }
+      renderAdmin();
+    };
+    el.querySelectorAll('[data-reset]').forEach((b) => b.onclick = async () => {
+      const pw = prompt(b.dataset.reset + ' 의 새 임시 비밀번호(8자 이상)'); if (!pw) return;
+      const x = await Api.call('accounts.reset', { id: b.dataset.reset, tempPw: pw }); alert(x.ok ? '초기화했습니다.' : Api.msg(x.error));
+    });
+    el.querySelectorAll('[data-act]').forEach((b) => b.onclick = async () => {
+      const x = await Api.call('accounts.active', { id: b.dataset.act, active: b.dataset.on === '1' });
+      if (!x.ok) { alert(x.error === 'self' ? '본인 계정은 중지할 수 없습니다.' : Api.msg(x.error)); return; }
+      renderAdmin();
+    });
+  }
+
+  // ───── 공통 동작 ─────
+  document.querySelectorAll('#tabs .tab').forEach((t) => {
+    t.onclick = () => {
+      S.tab = t.dataset.t;
+      document.querySelectorAll('#tabs .tab').forEach((x) => x.classList.toggle('on', x === t));
+      ['items', 'issues', 'factory', 'admin'].forEach((k) => $('#v-' + k).classList.toggle('hidden', k !== S.tab));
+    };
+  });
+  $('#out').onclick = () => { Auth.clear(); location.replace('login.html'); };
+  $('#pwbtn').onclick = () => $('#pwdlg').classList.remove('hidden');
+  $('#pwx').onclick = () => $('#pwdlg').classList.add('hidden');
+  $('#pwf').onsubmit = async (e) => {
+    e.preventDefault();
+    const r = await Api.call('auth.change', { oldPw: $('#op').value, newPw: $('#n1').value });
+    if (!r.ok) { $('#pwerr').textContent = Api.msg(r.error); return; }
+    Auth.set(r); $('#pwdlg').classList.add('hidden'); $('#op').value = $('#n1').value = '';
+    alert('비밀번호를 변경했습니다.');
+  };
+
+  boot();
+})();
