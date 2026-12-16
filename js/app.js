@@ -87,10 +87,12 @@
 
   // ───── 공수(작업량) 요약 ─────
   function laborCard(L) {
-    if (!L) return '';
+    const W = S.data.weather;
+    const wline = W && W.note ? '<div class="card" style="margin:0 0 10px"><b>' + W.date.slice(5).replace('-', '/') + '(' + wd(W.date) + ') 날씨</b> ' + esc(W.note) + (W.factor < 1 ? ' <span class="note">(성수 판매분에만 적용, 납품분은 그대로)</span>' : '') + '</div>' : '';
+    if (!L) return wline;
     const day = L.day.slice(5).replace('-', '/') + '(' + wd(L.day) + ')';
     if (!L.headcount) {
-      return '<div class="card" style="margin:0 0 10px"><b>' + day + ' 작업량</b> 수요대로 만들면 총 공수 <b>' + fmt(L.totalRaw) + '</b> · 이 날 주방 근무표가 없어 한도를 계산하지 못했습니다.</div>';
+      return wline + '<div class="card" style="margin:0 0 10px"><b>' + day + ' 작업량</b> 수요대로 만들면 총 공수 <b>' + fmt(L.totalRaw) + '</b> · 이 날 주방 근무표가 없어 한도를 계산하지 못했습니다.</div>';
     }
     let t = '<b>' + day + ' 작업량</b> 주방 ' + L.headcount + '명 · 수요대로 만들면 총 공수 <b>' + fmt(L.totalRaw) + '</b>';
     if (!L.limit) t += ' · <span class="na">1인당 하루 공수(한도)가 아직 정해지지 않아 추천 수량은 조정하지 않았습니다.</span>';
@@ -100,7 +102,7 @@
     }
     if (L.noInfo && L.noInfo.length) t += '<div class="note">공수 정보가 없어 계산에서 뺀 품목: ' + L.noInfo.map(esc).join(', ') + '</div>';
     t += '<div class="note">총 공수 = Σ 수량 × 공수(원가·공수 시트값, 품목 간 상대 난이도)</div>';
-    return '<div class="card" style="margin:0 0 10px">' + t + '</div>';
+    return wline + '<div class="card" style="margin:0 0 10px">' + t + '</div>';
   }
 
   function detail(i) {
