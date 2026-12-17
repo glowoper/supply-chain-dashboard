@@ -25,10 +25,7 @@
 
   function renderBanner() {
     const d = S.data;
-    $('#banner').innerHTML =
-      '<div><b>입력 기준일 ' + esc(d.inputEnd) + '</b> <span>(공급·폐기·추천 계산 기준, 이후는 미입력)</span></div>' +
-      '<div><b>판매 기준일 ' + esc(d.salesEnd) + '</b> <span>(인기상품 기준)</span></div>' +
-      '<div><span>데이터 갱신 ' + esc(d.generated) + ' · ' + esc(d.start) + '부터</span></div>';
+    $('#banner').innerHTML = '<span>입력 기준일 <b>' + esc(d.inputEnd.slice(5).replace('-', '/')) + '</b> · 판매 기준일 <b>' + esc(d.salesEnd.slice(5).replace('-', '/')) + '</b> · 갱신 ' + esc(d.generated.slice(5)) + '</span>';
   }
 
   function openIssues() {
@@ -96,42 +93,61 @@
       if (it) used.add(it.name);
       return { r, it };
     });
-    const extra = d.items.filter((i) => !used.has(i.name) && i.recoQty != null);   // 시트에 줄이 없는 품목(새 품목 등)은 맨 아래
+    const extra = d.items.filter((i) => !used.has(i.name) && i.recoQty != null);   // 시트에 줄이 없는 품목은 맨 아래
     const day = d.items.find((i) => i.recoDay);
-    const dayTxt = day ? md(day.recoDay) : '';
     const secRows = (sec) => rows.filter((x) => x.r.sec === sec);
-    const line = (no, name, it, sub) => {
+    const line = (no, name, it) => {
       if (!it || it.recoQty == null) {
-        return '<tr class="rr off"><td class="no">' + no + '</td><td class="nm">' + esc(name) + '</td><td class="q">-</td><td class="q ag">-</td><td class="sub">' + (it ? '자료 부족' : '') + '</td></tr>';
+        return '<tr class="rr off"><td class="no">' + no + '</td><td class="nm">' + esc(name) + '</td><td class="q">-</td><td class="q ag">-</td></tr>';
       }
-      const diff = it.recoAvgSupply == null ? null : Math.round(it.recoQty - it.recoAvgSupply);
-      const tags = (it.deliveryOnly ? '<span class="pill wait">납품 전용</span> ' : '') +
-        (it.recoCut ? '<span class="pill warn" title="공수 한도 때문에 줄임">공수 -' + fmt(it.recoCut) + '</span> ' : '') +
-        (it.recoAddQty ? '<span class="pill ok">추가 +' + fmt(it.recoAddQty) + '</span> ' : '');
       return '<tr class="rr"><td class="no">' + no + '</td><td class="nm">' + (it.popular ? '<span class="star">★</span> ' : '') + esc(name) + '</td>' +
         '<td class="q">' + fmt(it.recoQty) + '</td>' +
-        '<td class="q ag' + (it.aggrAdd ? ' up' : '') + '"' + (it.aggrWhy ? ' title="' + esc(it.aggrWhy) + '"' : '') + '>' + fmt(it.aggrQty != null ? it.aggrQty : it.recoQty) + '</td>' +
-        '<td class="sub">' + (it.aggrAdd ? '<span class="pill ok" title="' + esc(it.aggrWhy) + '">공격 +' + fmt(it.aggrAdd) + '</span> <span class="note">' + esc(it.aggrWhy) + '</span><br>' : '') + tags + (diff == null ? '' : '<span class="note">평균 공급 ' + fmt(Math.round(it.recoAvgSupply)) + ' 대비 </span><b class="' + (diff > 0 ? 'up' : diff < 0 ? 'down' : '') + '">' + (diff > 0 ? '+' : '') + diff + '</b>') + '</td></tr>';
+        '<td class="q ag' + (it.aggrAdd ? ' up' : '') + '">' + fmt(it.aggrQty != null ? it.aggrQty : it.recoQty) + '</td></tr>';
     };
     const block = (sec, title) => {
       const rs = secRows(sec);
       if (!rs.length) return '';
       return '<div class="recosec"><div class="rechead"><b>' + title + '</b>' +
-        '<button class="btn ghost small" data-copy="' + sec + '">수량 복사 (시트 붙여넣기용)</button></div>' +
-        '<table class="recotable"><thead><tr><th></th><th></th><th>기본</th><th>공격</th><th></th></tr></thead><tbody>' + rs.map((x) => line(x.r.no, x.r.sheet, x.it)).join('') + '</tbody></table></div>';
+        '<button class="btn ghost small" data-copy="' + sec + '">수량 복사</button></div>' +
+        '<table class="recotable"><thead><tr><th></th><th></th><th>기본</th><th>공격</th></tr></thead><tbody>' + rs.map((x) => line(x.r.no, x.r.sheet, x.it)).join('') + '</tbody></table></div>';
     };
-    $('#v-reco').innerHTML = '<div class="note" style="margin:0 0 6px">ETF 성수 생산내역 시트와 같은 순서입니다 · 추천 대상일 <b>' + esc(dayTxt) + '</b> · 총 수량(제과는 더현대·신촌 납품 포함) · 참고값</div>' +
-      laborCard(d.labor) + aggrCard(d.labor) +
+    const L = d.labor || {}, A = L.aggr || {};
+    $('#v-reco').innerHTML = '<div class="recotop"><b class="recoday">' + (day ? esc(md(day.recoDay)) : '') + ' 생산 추천</b>' +
+      (A.basePct != null ? '<span class="chip">기본 작업량 ' + A.basePct + '%</span><span class="chip ag">공격 ' + A.pct + '%</span>' : '') +
+      '<button class="btn small" id="fbtn">계산식 보기</button></div>' +
       '<div class="recowrap">' + block('제빵', '제빵류') + block('제과', '제과류') + '</div>' +
       (extra.length ? '<div class="recosec"><div class="rechead"><b>시트에 줄이 없는 품목</b></div><table class="recotable"><tbody>' +
         extra.map((i) => line('', i.name, i)).join('') + '</tbody></table></div>' : '');
+    $('#fbtn').onclick = openFormula;
     document.querySelectorAll('#v-reco [data-copy]').forEach((b) => {
       b.onclick = async () => {
         const txt = secRows(b.dataset.copy).map((x) => (x.it && x.it.recoQty != null ? x.it.recoQty : '')).join('\n');
         try { await navigator.clipboard.writeText(txt); b.textContent = '복사했습니다'; } catch (e) { window.prompt('아래 값을 복사하세요', txt); }
-        setTimeout(() => { b.textContent = '수량 복사 (시트 붙여넣기용)'; }, 1500);
+        setTimeout(() => { b.textContent = '수량 복사'; }, 1500);
       };
     });
+  }
+
+  // ───── 계산식 보기(모든 계산식과 현재 설정값) ─────
+  function openFormula() {
+    const d = S.data, c = d.cfg || {}, m = d.model || {}, L = d.labor || {}, A = L.aggr || {}, T = m.trend || {};
+    const pct = (v) => Math.round(v * 100) + '%';
+    const sec = (n, t, body) => '<div class="fsec"><div class="ft"><span class="fn">' + n + '</span>' + t + '</div><div class="fb">' + body + '</div></div>';
+    const html =
+      sec(1, '수요를 보는 날', '추천 대상일이 <b>월~목</b>이면 최근 월~목 <b>' + c['수요일수_월목'] + '일</b>, <b>금요일</b>이면 최근 금요일 <b>' + c['수요일수_금'] + '회</b>, <b>토·일</b>이면 최근 토·일 <b>' + c['수요일수_토일'] + '일</b>을 봅니다. 공급·폐기가 입력된 날만 쓰고, 최소 2일이 있어야 계산합니다.') +
+      sec(2, '품절 판정', '① 폐기 0개이고 판매가 공급의 98% 이상이면 품절<br>② 폐기가 <b>' + c['품절폐기기준'] + '개 미만</b>이고 마감(20시) <b>' + c['품절무매출시간'] + '시간 전</b>(17시)부터 판매가 없으면 품절(마지막 판매가 16시대 이하)') +
+      sec(3, '그날의 수요', '품절 없던 날 = <b>판매량</b><br>품절 난 날 = <b>max(판매량, 품절 없던 날 평균)</b><br>모두 품절이면 = <b>그 기간 가장 많이 팔린 개수 × 1.1</b>') +
+      sec(4, '성수 전체 예상 수요', '날짜별 전체 수요 T = 그날 모든 품목 수요의 합<br><b>예상 전체 수요 = T의 중앙값 × (1 + 최근 보정) × 날씨 계수</b><br>최근 보정 = ' + c['추세반영비율'] + ' × (최근 2일 평균 ÷ 중앙값 − 1), 상한 ±' + pct(c['추세반영상한']) +
+        (T.median != null ? '<br><span class="cur">현재: 중앙값 ' + fmt(T.median) + ' · 최근 2일 평균 ' + fmt(T.recent) + ' · 최근 보정 ' + (T.adj > 0 ? '+' : '') + (T.adj * 100).toFixed(1) + '% · 날씨 ×' + m.weatherFactor + ' → <b>' + fmt(m.storeDemand) + '</b></span>' : '')) +
+      sec(5, '날씨 계수', '비 <b>10mm 이상 ×0.90</b>(1~10mm는 영향이 확인되지 않아 보정 없음). 날짜가 미래면 기상청 예보를 쓰고 <b>강수확률 60% 이상일 때만</b> 반영합니다. 눈은 눈 온 날이 5일 쌓이면 자동으로 계산합니다.') +
+      sec(6, '품목 예상 판매', '<b>예상 판매 = 예상 전체 수요 × 품목 비중</b><br>품목 비중 = 그 날들의 (품목 수요 ÷ 그날 전체 수요)의 중앙값') +
+      sec(7, '기본 추천 생산량', '<b>올림( 예상 판매 ÷ (1 − 목표 폐기율 ' + pct(c['목표폐기율']) + ') ) + 추가 수량</b><br>제과는 더현대·신촌 납품출고(같은 요일 3회 중앙값)를 더하고, 제빵은 성수 몫만 적습니다.<br>납품 전용 품목(성수에서 안 팔고 납품만) = 올림( 납품출고 중앙값 ÷ (1 − ' + pct(c['목표폐기율']) + ') ), 제과만.') +
+      sec(8, '작업량(공수)', '<b>작업량 = Σ(수량 × 원가시트 성수 공수)</b><br>평소 1인당 작업량 = 최근 28일 1인당 작업량의 중앙값<br>평소 대비 % = 작업량 ÷ 주방 인원 ÷ 평소 1인당' +
+        (L.typical ? '<br><span class="cur">현재: 평소 1인당 ' + fmt(L.typical.median) + ' · 주방 ' + L.headcount + '명' + (A.basePct != null ? ' · 기본 ' + fmt(A.baseTotal) + ' (평소의 ' + A.basePct + '%)' : '') + '</span>' : '')) +
+      sec(9, '공격 시나리오', '<b>한도 = 평소 1인당 작업량 × 주방 인원 × ' + pct(c['공격한도비율']) + '</b>' + (A.limit ? ' (현재 ' + fmt(A.limit) + ')' : '') + '<br>대상: 같은 유형 최근 기록에서 폐기 ' + c['품절폐기기준'] + '개 이상인 날이 없고 품절인 날이 2번 이상인 품목<br>순서: 공수당 공헌이익이 높은 순(같으면 품절이 이른 순)<br>추가 수량 = 시간당 판매 속도 × (20시 − 품절 시각), 속도 = 품절 전 판매량 ÷ (품절 시각 − 10시)<br>한 품목 상한 = 기본의 <b>+' + pct(c['공격품목증가상한']) + '</b><br>한도에 닿으면 멈추고, 기본이 이미 한도 이상이면 공격 = 기본' + (A.total ? '<br><span class="cur">현재: 공격 ' + fmt(A.total) + ' (평소의 ' + A.pct + '%) · 늘린 품목 ' + A.added + '개</span>' : '')) +
+      sec(10, '추가 수량(행사 등)', '<b>마스터데이터\\생산_조정.csv</b>에 일자·품목·추가수량을 적으면 그 품목 기본 추천에 그대로 더합니다.');
+    $('#fbody').innerHTML = html;
+    $('#fdlg').classList.remove('hidden');
   }
 
   // ───── 시나리오(기본 → 공격) 요약 ─────
@@ -211,6 +227,12 @@
       '<div class="tools"><select id="itype"><option value="">전체 유형</option>' + types.map((t) => '<option' + (t === S.issueType ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select>' +
       '<span class="note" style="align-self:center">답이 필요한 것 ' + open.length + '건 · 처리됨 ' + done.length + '건. 선택형 답은 바로 표시되고, 마스터 파일 반영은 다음 새벽 갱신에서 이뤄집니다.</span></div>' +
       open.concat(done).map(issueCard).join('') || '<div class="card na">특이사항이 없습니다.</div>';
+    const checks = S.data.checks || [];
+    if (checks.length) {
+      $('#v-issues').insertAdjacentHTML('afterbegin', '<div class="checks"><div class="ch"><b>데이터 점검</b> <span class="note">자동으로 찾은 이상한 입력 ' + checks.reduce((a, c) => a + c.rows.length, 0) + '건 (최근 14일)</span></div>' +
+        checks.map((c) => '<details class="chk-d"><summary><b>' + esc(c.kind) + '</b> <span class="pill">' + c.rows.length + '건</span></summary><div class="note" style="margin:4px 0 6px">' + esc(c.desc) + '</div>' +
+          '<table class="dtable"><tbody>' + c.rows.map((r) => '<tr><td style="white-space:nowrap">' + esc(r.item) + '</td><td style="text-align:left;white-space:normal">' + esc(r.text) + '</td></tr>').join('') + '</tbody></table></details>').join('') + '</div>');
+    }
     $('#itype').onchange = (e) => { S.issueType = e.target.value; renderIssues(); };
     document.querySelectorAll('#v-issues .issue').forEach(bindIssue);
   }
@@ -306,6 +328,8 @@
       ['reco', 'items', 'issues', 'factory', 'admin'].forEach((k) => $('#v-' + k).classList.toggle('hidden', k !== S.tab));
     };
   });
+  $('#fx').onclick = () => $('#fdlg').classList.add('hidden');
+  $('#fdlg').onclick = (e) => { if (e.target.id === 'fdlg') $('#fdlg').classList.add('hidden'); };
   $('#out').onclick = () => { Auth.clear(); location.replace('login.html'); };
   $('#pwbtn').onclick = () => $('#pwdlg').classList.remove('hidden');
   $('#pwx').onclick = () => $('#pwdlg').classList.add('hidden');

@@ -31,8 +31,14 @@
   <section id="v-issues" class="hidden"></section>
   <section id="v-factory" class="hidden"></section>
   <section id="v-admin" class="hidden"></section>
-  <p class="note">추천 수량은 같은 유형(월~목 / 금 / 토·일) 최근 며칠의 성수 전체 예상 수요를 최근 추세로 보정하고 품목 비중으로 나누고 목표 폐기율을 반영해 계산한 참고값입니다. 실제 생산량은 기존대로 구글 시트에 입력합니다.</p>
 </main>
+
+<div class="fdlg hidden" id="fdlg">
+  <div class="fbox">
+    <div class="fhead"><b>계산식</b><button class="btn ghost small" id="fx">닫기</button></div>
+    <div id="fbody"></div>
+  </div>
+</div>
 
 <div class="login hidden" id="pwdlg" style="position:fixed;inset:0;background:rgba(40,30,20,.45);z-index:9">
   <form class="box" id="pwf">

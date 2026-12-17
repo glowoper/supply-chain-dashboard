@@ -86,3 +86,23 @@ b.down{color:var(--ok)}
 .recotable tr.off td{color:#b9b1a6;font-size:13px}
 .recotable tr.off td.q{font-size:14px;background:none;color:#b9b1a6;font-weight:400}
 .recotable td.ag{width:70px;color:#b0541d;background:#fdf1e6}.recotable td.ag.up{font-weight:800}.recotable th{font-size:11px;color:var(--mute);font-weight:600;padding:2px 6px}
+
+/* 단순화된 생산 추천 + 계산식 + 데이터 점검 */
+.recotop{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 10px}
+.recoday{font-size:17px;flex:1 1 auto}
+.chip{padding:3px 10px;border-radius:999px;background:var(--soft);font-size:13px}
+.chip.ag{background:#fbebd6;color:var(--warn)}
+.recotable td.q{width:80px}
+.recotable td.nm{font-size:15px}
+.fdlg{position:fixed;inset:0;background:rgba(40,30,20,.45);z-index:20;display:flex;align-items:flex-start;justify-content:center;padding:20px;overflow:auto}
+.fbox{background:var(--card);border-radius:14px;max-width:760px;width:100%;padding:16px 18px;box-shadow:0 8px 30px rgba(0,0,0,.2)}
+.fhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:17px}
+.fsec{padding:10px 0;border-top:1px solid var(--line)}
+.ft{font-weight:700;margin-bottom:4px}
+.fn{display:inline-block;width:22px;height:22px;line-height:22px;border-radius:50%;background:var(--accent);color:#fff;text-align:center;font-size:12px;margin-right:8px}
+.fb{font-size:14px;line-height:1.7;padding-left:30px}
+.fb .cur{display:inline-block;margin-top:4px;padding:3px 8px;background:var(--soft);border-radius:6px;font-size:13px}
+.checks{margin:0 0 14px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 14px}
+.checks .ch{margin-bottom:6px}
+.chk-d{border-top:1px solid var(--line);padding:6px 0}
+.chk-d summary{cursor:pointer}
