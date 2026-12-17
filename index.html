@@ -20,12 +20,14 @@
 <main class="wrap">
   <div class="banner" id="banner">불러오는 중…</div>
   <nav class="tabs" id="tabs">
-    <button class="tab on" data-t="items">품목</button>
+    <button class="tab on" data-t="reco">생산 추천</button>
+    <button class="tab" data-t="items">품목 상세</button>
     <button class="tab" data-t="issues">특이사항 <span class="badge hidden" id="ibadge"></span></button>
     <button class="tab" data-t="factory">공장 입고</button>
     <button class="tab hidden" data-t="admin" id="admintab">계정 관리</button>
   </nav>
-  <section id="v-items"></section>
+  <section id="v-reco"></section>
+  <section id="v-items" class="hidden"></section>
   <section id="v-issues" class="hidden"></section>
   <section id="v-factory" class="hidden"></section>
   <section id="v-admin" class="hidden"></section>

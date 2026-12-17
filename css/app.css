@@ -71,3 +71,17 @@ tr.detail td{background:#fcfaf6;padding:10px 14px}
 .recocell{min-width:150px}
 b.up{color:var(--bad)}
 b.down{color:var(--ok)}
+
+/* 생산 추천: 시트 순서 한눈에 보기 */
+.recowrap{display:grid;grid-template-columns:1fr 1fr;gap:12px;align-items:start}
+@media(max-width:820px){.recowrap{grid-template-columns:1fr}}
+.recosec{background:var(--card);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin-bottom:12px}
+.rechead{display:flex;align-items:center;justify-content:space-between;padding:8px 12px;background:var(--soft)}
+.recotable{border:0;border-radius:0;font-size:14px}
+.recotable td{padding:5px 10px;line-height:1.25}
+.recotable td.no{width:34px;color:var(--mute);font-size:12px;text-align:right}
+.recotable td.nm{text-align:left;white-space:normal}
+.recotable td.q{width:70px;font-weight:700;font-size:19px;color:var(--accent);background:#faf6ee}
+.recotable td.sub{text-align:left;white-space:normal;font-size:12px;width:46%}
+.recotable tr.off td{color:#b9b1a6;font-size:13px}
+.recotable tr.off td.q{font-size:14px;background:none;color:#b9b1a6;font-weight:400}

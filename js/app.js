@@ -1,7 +1,7 @@
 // 대시보드 화면. 데이터는 로그인 후 서버(data.get)에서만 받는다. 화면에 넣는 문자열은 모두 esc() 처리.
 (function () {
   const $ = (s, el) => (el || document).querySelector(s);
-  const S = { data: null, answers: [], user: null, tab: 'items', open: {}, q: '', popOnly: false, issueType: '' };
+  const S = { data: null, answers: [], user: null, tab: 'reco', open: {}, q: '', popOnly: false, issueType: '' };
   const WD = ['일', '월', '화', '수', '목', '금', '토'];
   const CHOICE = { same: '같은 품목', discontinued: '단종', paused: '일시단종', exclude: '제외', free: '주관식' };
   const fmt = (v) => (v == null ? '<span class="na">-</span>' : Number(v).toLocaleString('ko-KR'));
@@ -40,7 +40,7 @@
   function renderAll() {
     const n = openIssues().length;
     const b = $('#ibadge'); b.textContent = n; b.classList.toggle('hidden', !n);
-    renderItems(); renderIssues(); renderFactory();
+    renderReco(); renderItems(); renderIssues(); renderFactory();
     if (S.user.role === '관리자') renderAdmin();
   }
 
@@ -82,6 +82,54 @@
     $('#pop').onchange = (e) => { S.popOnly = e.target.checked; renderItems(); };
     document.querySelectorAll('#v-items tr.item').forEach((tr) => {
       tr.onclick = () => { const n = tr.dataset.n; S.open[n] = !S.open[n]; renderItems(); };
+    });
+  }
+
+  // ───── 생산 추천(성수 생산내역 시트와 같은 순서) ─────
+  function renderReco() {
+    const d = S.data;
+    const by = {};
+    d.items.forEach((i) => { by[i.name] = i; });
+    const used = new Set();
+    const rows = (d.sheetRows || []).map((r) => {
+      const it = by[r.item];
+      if (it) used.add(it.name);
+      return { r, it };
+    });
+    const extra = d.items.filter((i) => !used.has(i.name) && i.recoQty != null);   // 시트에 줄이 없는 품목(새 품목 등)은 맨 아래
+    const day = d.items.find((i) => i.recoDay);
+    const dayTxt = day ? md(day.recoDay) : '';
+    const secRows = (sec) => rows.filter((x) => x.r.sec === sec);
+    const line = (no, name, it, sub) => {
+      if (!it || it.recoQty == null) {
+        return '<tr class="rr off"><td class="no">' + no + '</td><td class="nm">' + esc(name) + '</td><td class="q">-</td><td class="sub">' + (it ? '자료 부족' : '') + '</td></tr>';
+      }
+      const diff = it.recoAvgSupply == null ? null : Math.round(it.recoQty - it.recoAvgSupply);
+      const tags = (it.deliveryOnly ? '<span class="pill wait">납품 전용</span> ' : '') +
+        (it.recoCut ? '<span class="pill warn" title="공수 한도 때문에 줄임">공수 -' + fmt(it.recoCut) + '</span> ' : '') +
+        (it.recoAddQty ? '<span class="pill ok">추가 +' + fmt(it.recoAddQty) + '</span> ' : '');
+      return '<tr class="rr"><td class="no">' + no + '</td><td class="nm">' + (it.popular ? '<span class="star">★</span> ' : '') + esc(name) + '</td>' +
+        '<td class="q">' + fmt(it.recoQty) + '</td>' +
+        '<td class="sub">' + tags + (diff == null ? '' : '<span class="note">평균 공급 ' + fmt(Math.round(it.recoAvgSupply)) + ' 대비 </span><b class="' + (diff > 0 ? 'up' : diff < 0 ? 'down' : '') + '">' + (diff > 0 ? '+' : '') + diff + '</b>') + '</td></tr>';
+    };
+    const block = (sec, title) => {
+      const rs = secRows(sec);
+      if (!rs.length) return '';
+      return '<div class="recosec"><div class="rechead"><b>' + title + '</b>' +
+        '<button class="btn ghost small" data-copy="' + sec + '">수량 복사 (시트 붙여넣기용)</button></div>' +
+        '<table class="recotable"><tbody>' + rs.map((x) => line(x.r.no, x.r.sheet, x.it)).join('') + '</tbody></table></div>';
+    };
+    $('#v-reco').innerHTML = '<div class="note" style="margin:0 0 6px">ETF 성수 생산내역 시트와 같은 순서입니다 · 추천 대상일 <b>' + esc(dayTxt) + '</b> · 총 수량(제과는 더현대·신촌 납품 포함) · 참고값</div>' +
+      laborCard(d.labor) +
+      '<div class="recowrap">' + block('제빵', '제빵류') + block('제과', '제과류') + '</div>' +
+      (extra.length ? '<div class="recosec"><div class="rechead"><b>시트에 줄이 없는 품목</b></div><table class="recotable"><tbody>' +
+        extra.map((i) => line('', i.name, i)).join('') + '</tbody></table></div>' : '');
+    document.querySelectorAll('#v-reco [data-copy]').forEach((b) => {
+      b.onclick = async () => {
+        const txt = secRows(b.dataset.copy).map((x) => (x.it && x.it.recoQty != null ? x.it.recoQty : '')).join('\n');
+        try { await navigator.clipboard.writeText(txt); b.textContent = '복사했습니다'; } catch (e) { window.prompt('아래 값을 복사하세요', txt); }
+        setTimeout(() => { b.textContent = '수량 복사 (시트 붙여넣기용)'; }, 1500);
+      };
     });
   }
 
@@ -239,7 +287,7 @@
     t.onclick = () => {
       S.tab = t.dataset.t;
       document.querySelectorAll('#tabs .tab').forEach((x) => x.classList.toggle('on', x === t));
-      ['items', 'issues', 'factory', 'admin'].forEach((k) => $('#v-' + k).classList.toggle('hidden', k !== S.tab));
+      ['reco', 'items', 'issues', 'factory', 'admin'].forEach((k) => $('#v-' + k).classList.toggle('hidden', k !== S.tab));
     };
   });
   $('#out').onclick = () => { Auth.clear(); location.replace('login.html'); };
