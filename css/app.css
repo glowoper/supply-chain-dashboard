@@ -85,3 +85,4 @@ b.down{color:var(--ok)}
 .recotable td.sub{text-align:left;white-space:normal;font-size:12px;width:46%}
 .recotable tr.off td{color:#b9b1a6;font-size:13px}
 .recotable tr.off td.q{font-size:14px;background:none;color:#b9b1a6;font-weight:400}
+.recotable td.ag{width:70px;color:#b0541d;background:#fdf1e6}.recotable td.ag.up{font-weight:800}.recotable th{font-size:11px;color:var(--mute);font-weight:600;padding:2px 6px}

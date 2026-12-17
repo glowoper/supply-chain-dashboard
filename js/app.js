@@ -102,7 +102,7 @@
     const secRows = (sec) => rows.filter((x) => x.r.sec === sec);
     const line = (no, name, it, sub) => {
       if (!it || it.recoQty == null) {
-        return '<tr class="rr off"><td class="no">' + no + '</td><td class="nm">' + esc(name) + '</td><td class="q">-</td><td class="sub">' + (it ? '자료 부족' : '') + '</td></tr>';
+        return '<tr class="rr off"><td class="no">' + no + '</td><td class="nm">' + esc(name) + '</td><td class="q">-</td><td class="q ag">-</td><td class="sub">' + (it ? '자료 부족' : '') + '</td></tr>';
       }
       const diff = it.recoAvgSupply == null ? null : Math.round(it.recoQty - it.recoAvgSupply);
       const tags = (it.deliveryOnly ? '<span class="pill wait">납품 전용</span> ' : '') +
@@ -110,17 +110,18 @@
         (it.recoAddQty ? '<span class="pill ok">추가 +' + fmt(it.recoAddQty) + '</span> ' : '');
       return '<tr class="rr"><td class="no">' + no + '</td><td class="nm">' + (it.popular ? '<span class="star">★</span> ' : '') + esc(name) + '</td>' +
         '<td class="q">' + fmt(it.recoQty) + '</td>' +
-        '<td class="sub">' + tags + (diff == null ? '' : '<span class="note">평균 공급 ' + fmt(Math.round(it.recoAvgSupply)) + ' 대비 </span><b class="' + (diff > 0 ? 'up' : diff < 0 ? 'down' : '') + '">' + (diff > 0 ? '+' : '') + diff + '</b>') + '</td></tr>';
+        '<td class="q ag' + (it.aggrAdd ? ' up' : '') + '"' + (it.aggrWhy ? ' title="' + esc(it.aggrWhy) + '"' : '') + '>' + fmt(it.aggrQty != null ? it.aggrQty : it.recoQty) + '</td>' +
+        '<td class="sub">' + (it.aggrAdd ? '<span class="pill ok" title="' + esc(it.aggrWhy) + '">공격 +' + fmt(it.aggrAdd) + '</span> <span class="note">' + esc(it.aggrWhy) + '</span><br>' : '') + tags + (diff == null ? '' : '<span class="note">평균 공급 ' + fmt(Math.round(it.recoAvgSupply)) + ' 대비 </span><b class="' + (diff > 0 ? 'up' : diff < 0 ? 'down' : '') + '">' + (diff > 0 ? '+' : '') + diff + '</b>') + '</td></tr>';
     };
     const block = (sec, title) => {
       const rs = secRows(sec);
       if (!rs.length) return '';
       return '<div class="recosec"><div class="rechead"><b>' + title + '</b>' +
         '<button class="btn ghost small" data-copy="' + sec + '">수량 복사 (시트 붙여넣기용)</button></div>' +
-        '<table class="recotable"><tbody>' + rs.map((x) => line(x.r.no, x.r.sheet, x.it)).join('') + '</tbody></table></div>';
+        '<table class="recotable"><thead><tr><th></th><th></th><th>기본</th><th>공격</th><th></th></tr></thead><tbody>' + rs.map((x) => line(x.r.no, x.r.sheet, x.it)).join('') + '</tbody></table></div>';
     };
     $('#v-reco').innerHTML = '<div class="note" style="margin:0 0 6px">ETF 성수 생산내역 시트와 같은 순서입니다 · 추천 대상일 <b>' + esc(dayTxt) + '</b> · 총 수량(제과는 더현대·신촌 납품 포함) · 참고값</div>' +
-      laborCard(d.labor) +
+      laborCard(d.labor) + aggrCard(d.labor) +
       '<div class="recowrap">' + block('제빵', '제빵류') + block('제과', '제과류') + '</div>' +
       (extra.length ? '<div class="recosec"><div class="rechead"><b>시트에 줄이 없는 품목</b></div><table class="recotable"><tbody>' +
         extra.map((i) => line('', i.name, i)).join('') + '</tbody></table></div>' : '');
@@ -131,6 +132,20 @@
         setTimeout(() => { b.textContent = '수량 복사 (시트 붙여넣기용)'; }, 1500);
       };
     });
+  }
+
+  // ───── 시나리오(기본 → 공격) 요약 ─────
+  function aggrCard(L) {
+    const A = L && L.aggr;
+    if (!A) return '';
+    if (!A.limit) return '<div class="card" style="margin:0 0 10px"><b>공격 시나리오</b> <span class="na">' + esc(A.note) + '</span></div>';
+    const row = (nm, total, pct, cls) => '<tr><td style="text-align:left">' + nm + '</td><td>' + fmt(total) + '</td><td><b class="' + cls + '">' + pct + '%</b></td></tr>';
+    const hc = L.headcount;
+    return '<div class="card" style="margin:0 0 10px"><b>시나리오 비교</b> <span class="note">(평소 = 최근 ' + (L.typical ? L.typical.days : '') + '일 1인당 공수 중앙값 ' + fmt(L.typical && L.typical.median) + ' = 100%)</span>' +
+      '<table style="margin-top:6px"><thead><tr><th style="text-align:left">시나리오</th><th>총 작업량</th><th>1인당 공수(평소 대비, 주방 ' + hc + '명)</th></tr></thead><tbody>' +
+      row('① 기본 (수요대로)', A.baseTotal, A.basePct, '') +
+      row('② 공격 (평소 ' + Math.round(A.ratio * 100) + '% 한도)', A.total, A.pct, A.added ? 'up' : '') + '</tbody></table>' +
+      '<div class="note" style="margin-top:4px">' + (A.added ? '공격은 폐기 적고 품절이 이른 품목 ' + A.added + '개를 늘렸습니다(품절 이후 남은 시간 × 시간당 판매 속도, 한도에 닿으면 멈춤). 늘린 품목은 아래 공격 칸에 표시됩니다.' : esc(A.note || '늘릴 품목이 없습니다.')) + '</div></div>';
   }
 
   // ───── 공수(작업량) 요약 ─────
