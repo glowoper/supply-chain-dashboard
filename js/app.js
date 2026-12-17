@@ -183,6 +183,7 @@
         (x.soldout === 'Y' ? '<span class="pill warn">품절</span>' : x.soldout === 'N' ? '' : '<span class="na">-</span>') + '</td></tr>';
     }).join('');
     const dow = wd(i.recoDay);
+    const gname = { 0: '월~목', 1: '월~목', 2: '월~목', 3: '월~목', 4: '금', 5: '토·일', 6: '토·일' }[new Date(i.recoDay + 'T00:00:00').getDay() === 0 ? 6 : new Date(i.recoDay + 'T00:00:00').getDay() - 1];
     const brows = (i.recoBasis || []).map((b) => '<tr><td>' + md(b.d) + '</td><td>' + fmt(b.supply) + '</td><td>' + fmt(b.sold) + '</td><td>' + fmt(b.waste) + '</td><td>' + fmt(b.deliv) + '</td><td>' +
       (b.soldout === 'Y' ? '<span class="pill warn">품절</span>' : b.soldout === 'N' ? '' : '<span class="na">-</span>') + '</td><td><b>' + fmt(b.demand) + '</b></td></tr>').join('');
     const how = i.deliveryOnly
@@ -190,11 +191,11 @@
       : i.recoWithDeliv
       ? '제과 품목이라 시트 생산 칸에는 <b>더현대·신촌 납품분이 포함</b>됩니다. 추천 ' + fmt(i.recoRaw) + ' = 성수 판매분 ' + fmt(i.recoSungsu) + ' + 납품(같은 요일 중앙값) ' + fmt(i.recoDeliv) + '.'
       : '제빵 품목이라 시트 생산 칸에는 <b>성수 몫만</b> 적고 납품은 별도 탭에 적습니다.' + (i.recoDeliv > 0 ? ' 같은 요일 납품 중앙값은 ' + fmt(i.recoDeliv) + '개입니다.' : '');
-    const basis = i.recoQty == null ? '<div class="card" style="margin:0 0 10px">같은 요일(' + dow + ') 자료가 2회 미만이라 추천 수량을 계산하지 못했습니다. 공급(생산·입고)이나 폐기가 비어 있거나 새 품목일 수 있습니다.</div>' :
+    const basis = i.recoQty == null ? '<div class="card" style="margin:0 0 10px">같은 유형(' + gname + ') 자료가 2회 미만이라 추천 수량을 계산하지 못했습니다. 공급(생산·입고)이나 폐기가 비어 있거나 새 품목일 수 있습니다.</div>' :
       '<div class="card" style="margin:0 0 10px"><b>추천 ' + fmt(i.recoRaw) + '개는 이렇게 계산했습니다</b>' +
-      '<div class="note" style="margin:4px 0 8px">같은 요일(' + dow + ') 최근 ' + i.recoBasis.length + '회의 “수요”로 계산합니다. 수요 = 품절 없던 날은 판매량 그대로, 품절 있던 날은 판매량과 품절 없던 날 평균 중 큰 값(모두 품절이면 판매량×1.1).</div>' +
+      '<div class="note" style="margin:4px 0 8px">같은 유형(' + gname + ') 최근 ' + i.recoBasis.length + '일의 “수요”로 계산합니다. 수요 = 품절 없던 날은 판매량 그대로, 품절 있던 날은 판매량과 품절 없던 날 평균 중 큰 값(모두 품절이면 그 기간 가장 많이 팔린 개수×1.1).</div>' +
       (i.recoShare != null && S.data.model && S.data.model.storeDemand != null
-        ? '<div class="note" style="margin:0 0 8px"><b>① 성수 전체 예상 수요 ' + fmt(S.data.model.storeDemand) + '개</b> (같은 요일 전체 수요의 중앙값' + (S.data.model.weatherFactor < 1 ? ' × 날씨 ' + S.data.model.weatherFactor : '') + ') · <b>② 이 품목 비중 ' + i.recoShare + '%</b> → 예상 판매 ' + fmt(i.recoExpected) + '개 · <b>③ ÷(1−목표 폐기율 ' + Math.round(S.data.model.wasteTarget * 100) + '%)' + (i.recoAdjust ? ' × 추가 조정 ' + (i.recoAdjust > 0 ? '+' : '') + i.recoAdjust + '%' : '') + (i.recoAddQty ? ' ' + (i.recoAddQty > 0 ? '+' : '') + fmt(i.recoAddQty) + '개 추가' : '') + '</b> → 성수 몫 ' + fmt(i.recoSungsu) + '개</div>'
+        ? '<div class="note" style="margin:0 0 8px"><b>① 성수 전체 예상 수요 ' + fmt(S.data.model.storeDemand) + '개</b> (같은 유형 전체 수요의 중앙값' + (S.data.model.trend && S.data.model.trend.adj ? ' × 최근 추세 ' + (S.data.model.trend.adj > 0 ? '+' : '') + (S.data.model.trend.adj * 100).toFixed(1) + '%' : '') + (S.data.model.weatherFactor < 1 ? ' × 날씨 ' + S.data.model.weatherFactor : '') + ') · <b>② 이 품목 비중 ' + i.recoShare + '%</b> → 예상 판매 ' + fmt(i.recoExpected) + '개 · <b>③ ÷(1−목표 폐기율 ' + Math.round(S.data.model.wasteTarget * 100) + '%)' + (i.recoAdjust ? ' × 추가 조정 ' + (i.recoAdjust > 0 ? '+' : '') + i.recoAdjust + '%' : '') + (i.recoAddQty ? ' ' + (i.recoAddQty > 0 ? '+' : '') + fmt(i.recoAddQty) + '개 추가' : '') + '</b> → 성수 몫 ' + fmt(i.recoSungsu) + '개</div>'
         : '<div class="note" style="margin:0 0 8px">전체 수요 비중을 구할 자료가 부족해 이 품목 자체 수요의 중앙값으로 계산했습니다.</div>') +
       '<div class="scroll"><table class="dtable"><thead><tr><th>날짜</th><th>공급</th><th>판매</th><th>폐기</th><th>납품출고</th><th>품절</th><th>수요로 본 값</th></tr></thead><tbody>' + brows + '</tbody></table></div></div>';
     return basis + '<div class="note" style="margin-bottom:6px">최근 28일 · 공급가액 ' + fmt(i.price) + ' · 원가 ' + fmt(i.cost) + '</div><div class="note" style="margin:0 0 8px">' + how + '</div>' +
