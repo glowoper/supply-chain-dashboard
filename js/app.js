@@ -90,7 +90,7 @@
     const W = S.data.weather;
     const wline = W && W.note ? '<div class="card" style="margin:0 0 10px"><b>' + W.date.slice(5).replace('-', '/') + '(' + wd(W.date) + ') 날씨</b> ' + esc(W.note) + (W.factor < 1 ? ' <span class="note">(성수 판매분에만 적용, 납품분은 그대로)</span>' : '') + '</div>' : '';
     const M = S.data.model;
-    const aline = M && M.adjust && M.adjust.length ? '<div class="card" style="margin:0 0 10px"><b>추가 조정</b> ' + M.adjust.map((x) => esc((x.item || '성수 전체') + ' ' + [x.pct ? (x.pct > 0 ? '+' : '') + x.pct + '%' : '', x.qty ? (x.qty > 0 ? '+' : '') + x.qty + '개' : ''].filter(Boolean).join(' ') + (x.why ? ' (' + x.why + ')' : ''))).join(' · ') + '</div>' : '';
+    const aline = M && M.adjust && M.adjust.length ? '<div class="card" style="margin:0 0 10px"><b>추가 조정</b> ' + M.adjust.map((x) => esc((x.item || '성수 전체') + ' ' + [x.qty ? (x.qty > 0 ? '+' : '') + x.qty + '개' : ''].filter(Boolean).join(' ') + (x.why ? ' (' + x.why + ')' : ''))).join(' · ') + '</div>' : '';
     if (!L) return wline + aline;
     const day = L.day.slice(5).replace('-', '/') + '(' + wd(L.day) + ')';
     if (!L.headcount) {
