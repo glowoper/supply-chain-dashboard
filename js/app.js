@@ -90,7 +90,7 @@
     const W = S.data.weather;
     const wline = W && W.note ? '<div class="card" style="margin:0 0 10px"><b>' + W.date.slice(5).replace('-', '/') + '(' + wd(W.date) + ') 날씨</b> ' + esc(W.note) + (W.factor < 1 ? ' <span class="note">(성수 판매분에만 적용, 납품분은 그대로)</span>' : '') + '</div>' : '';
     const M = S.data.model;
-    const aline = M && M.adjust && M.adjust.length ? '<div class="card" style="margin:0 0 10px"><b>추가 조정</b> ' + M.adjust.map((x) => esc((x.item || '성수 전체') + ' ' + (x.pct > 0 ? '+' : '') + x.pct + '%' + (x.why ? ' (' + x.why + ')' : ''))).join(' · ') + '</div>' : '';
+    const aline = M && M.adjust && M.adjust.length ? '<div class="card" style="margin:0 0 10px"><b>추가 조정</b> ' + M.adjust.map((x) => esc((x.item || '성수 전체') + ' ' + [x.pct ? (x.pct > 0 ? '+' : '') + x.pct + '%' : '', x.qty ? (x.qty > 0 ? '+' : '') + x.qty + '개' : ''].filter(Boolean).join(' ') + (x.why ? ' (' + x.why + ')' : ''))).join(' · ') + '</div>' : '';
     if (!L) return wline + aline;
     const day = L.day.slice(5).replace('-', '/') + '(' + wd(L.day) + ')';
     if (!L.headcount) {
@@ -131,7 +131,7 @@
       '<div class="card" style="margin:0 0 10px"><b>추천 ' + fmt(i.recoRaw) + '개는 이렇게 계산했습니다</b>' +
       '<div class="note" style="margin:4px 0 8px">같은 요일(' + dow + ') 최근 ' + i.recoBasis.length + '회의 “수요”로 계산합니다. 수요 = 품절 없던 날은 판매량 그대로, 품절 있던 날은 판매량과 품절 없던 날 평균 중 큰 값(모두 품절이면 판매량×1.1).</div>' +
       (i.recoShare != null && S.data.model && S.data.model.storeDemand != null
-        ? '<div class="note" style="margin:0 0 8px"><b>① 성수 전체 예상 수요 ' + fmt(S.data.model.storeDemand) + '개</b> (같은 요일 전체 수요의 중앙값' + (S.data.model.weatherFactor < 1 ? ' × 날씨 ' + S.data.model.weatherFactor : '') + ') · <b>② 이 품목 비중 ' + i.recoShare + '%</b> → 예상 판매 ' + fmt(i.recoExpected) + '개 · <b>③ ÷(1−목표 폐기율 ' + Math.round(S.data.model.wasteTarget * 100) + '%)' + (i.recoAdjust ? ' × 추가 조정 ' + (i.recoAdjust > 0 ? '+' : '') + i.recoAdjust + '%' : '') + '</b> → 성수 몫 ' + fmt(i.recoSungsu) + '개</div>'
+        ? '<div class="note" style="margin:0 0 8px"><b>① 성수 전체 예상 수요 ' + fmt(S.data.model.storeDemand) + '개</b> (같은 요일 전체 수요의 중앙값' + (S.data.model.weatherFactor < 1 ? ' × 날씨 ' + S.data.model.weatherFactor : '') + ') · <b>② 이 품목 비중 ' + i.recoShare + '%</b> → 예상 판매 ' + fmt(i.recoExpected) + '개 · <b>③ ÷(1−목표 폐기율 ' + Math.round(S.data.model.wasteTarget * 100) + '%)' + (i.recoAdjust ? ' × 추가 조정 ' + (i.recoAdjust > 0 ? '+' : '') + i.recoAdjust + '%' : '') + (i.recoAddQty ? ' ' + (i.recoAddQty > 0 ? '+' : '') + fmt(i.recoAddQty) + '개 추가' : '') + '</b> → 성수 몫 ' + fmt(i.recoSungsu) + '개</div>'
         : '<div class="note" style="margin:0 0 8px">전체 수요 비중을 구할 자료가 부족해 이 품목 자체 수요의 중앙값으로 계산했습니다.</div>') +
       '<div class="scroll"><table class="dtable"><thead><tr><th>날짜</th><th>공급</th><th>판매</th><th>폐기</th><th>납품출고</th><th>품절</th><th>수요로 본 값</th></tr></thead><tbody>' + brows + '</tbody></table></div></div>';
     return basis + '<div class="note" style="margin-bottom:6px">최근 28일 · 공급가액 ' + fmt(i.price) + ' · 원가 ' + fmt(i.cost) + '</div><div class="note" style="margin:0 0 8px">' + how + '</div>' +
