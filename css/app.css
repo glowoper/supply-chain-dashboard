@@ -115,3 +115,6 @@ b.down{color:var(--ok)}
 
 .dsel{padding:5px 8px;border:1px solid #cdbfa8;border-radius:8px;background:#fff;font:inherit;font-size:14px}.recotable .act{color:#8a5a2b;font-size:12px}.recotable .act b{color:#4a3b28}
 .recotop select.dsel{width:auto;min-width:150px;display:inline-block}
+.storetabs{display:flex;gap:6px;margin:0 0 8px;flex-wrap:wrap}
+.stab{padding:6px 16px;border:1px solid var(--line,#ddd);border-radius:999px;background:#fff;font-size:14px;cursor:pointer}
+.stab.on{background:var(--ink,#222);color:#fff;border-color:var(--ink,#222)}

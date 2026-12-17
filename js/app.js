@@ -178,7 +178,24 @@
     const extra = V.items.filter((i) => !used.has(i.name) && i.recoQty != null);   // 시트에 줄이 없는 품목은 맨 아래
     const day = { recoDay: V.day };
     const secRows = (sec) => rows.filter((x) => x.r.sec === sec && x.r.sold !== false);   // 이번 달 판매 기록이 없는 시트 줄은 뺀다
+    const ST = S.store || '';   // '' = 전체(합계), 아니면 성수/더현대/신촌 중 한 매장의 몫만 본다
+    const stQty = (it) => { const P = it && it.recoParts; if (!P || P[ST] == null) return null; return (ST !== '성수' && !P[ST]) ? null : P[ST]; };
+    const stActTxt = (it) => {
+      const a = it.act && it.act[ST];
+      if (!a) return '';
+      const n = (v) => v == null ? '-' : Number(v).toLocaleString('ko-KR');
+      return '<span class="act">실제 판매 <b>' + n(a.sold) + '</b> · 폐기 <b>' + n(a.waste) + '</b>' + (a.inb != null ? ' · 납품입고 <b>' + n(a.inb) + '</b>' : '') + (a.own ? ' · 자체생산 <b>' + n(a.own) + '</b>' : '') + (a.soldout === 'Y' ? ' · <b class="down">품절</b>' : '') + '</span><br>';
+    };
+    const storeLine = (no, name, it) => {
+      const q = stQty(it);
+      if (q == null) return '';
+      const add = (it.aggrParts || {})[ST] || 0;
+      return '<tr class="rr"><td class="no">' + no + '</td><td class="nm">' + (it.popular ? '<span class="star">★</span> ' : '') + esc(name) + '</td>' +
+        '<td class="q">' + fmt(q) + '</td><td class="q ag' + (add ? ' up' : '') + '">' + fmt(q + add) + '</td>' +
+        '<td class="sub">' + stActTxt(it) + (add ? '<span class="pill ok">공격 +' + fmt(add) + '</span> ' : '') + (ST === '성수' && it.recoAddQty ? '<span class="pill ok">추가 +' + fmt(it.recoAddQty) + '</span> ' : '') + '</td></tr>';
+    };
     const line = (no, name, it) => {
+      if (ST) return storeLine(no, name, it);
       if (!it || it.recoQty == null) {
         return '<tr class="rr off"><td class="no">' + no + '</td><td class="nm">' + esc(name) + '</td><td class="q">-</td><td class="q ag">-</td><td class="sub">' + (it ? '자료 부족' : '') + '</td></tr>';
       }
@@ -195,22 +212,30 @@
     };
     const block = (sec, title) => {
       const rs = secRows(sec);
-      if (!rs.length) return '';
+      const body = rs.map((x) => line(x.r.no, x.r.sheet, x.it)).join('');
+      if (!rs.length || !body) return '';
       return '<div class="recosec"><div class="rechead"><b>' + title + '</b>' +
-        '<button class="btn ghost small" data-copy="' + sec + '">수량 복사</button></div>' +
-        '<table class="recotable"><thead><tr><th></th><th></th><th>기본</th><th>공격</th><th></th></tr></thead><tbody>' + rs.map((x) => line(x.r.no, x.r.sheet, x.it)).join('') + '</tbody></table></div>';
+        (ST ? '' : '<button class="btn ghost small" data-copy="' + sec + '">수량 복사</button>') + '</div>' +
+        '<table class="recotable"><thead><tr><th></th><th></th><th>기본</th><th>공격</th><th></th></tr></thead><tbody>' + body + '</tbody></table></div>';
     };
+    const tabs = '<div class="storetabs">' + [['', '전체(합계)'], ['성수', '성수'], ['더현대', '더현대'], ['신촌', '신촌']].map((t) =>
+      '<button class="stab' + (ST === t[0] ? ' on' : '') + '" data-st="' + t[0] + '">' + t[1] + '</button>').join('') + '</div>';
+    const stNote = ST ? '<div class="note" style="margin:6px 0">' + ST + ' 몫만 보여줍니다(성수 주방이 ' + ST + '에서 팔 양으로 만들 수량). ' +
+      (ST === '성수' ? '더현대·신촌 납품분은 빠집니다. 성수 생산내역 시트에 적는 값은 <b>전체(합계)</b> 탭의 수량 복사를 쓰세요.' : '이 매장에서 팔지 않거나 매장 판매 자료가 없는 품목은 보이지 않습니다.') + '</div>' : '';
+    const extraBody = extra.map((i) => line('', i.name, i)).join('');
     const L = V.labor || {}, A = L.aggr || {};
     $('#v-reco').innerHTML = '<div class="recotop"><b class="recoday">' + (day ? esc(md(day.recoDay)) : '') + ' 생산 추천</b>' + daySelect(d, V) + weatherChip(V.weather) +
-      (A.basePct != null ? '<span class="chip">기본 작업량 ' + A.basePct + '%</span><span class="chip ag">공격 ' + A.pct + '%</span>' : '') +
+      (!ST && A.basePct != null ? '<span class="chip">기본 작업량 ' + A.basePct + '%</span><span class="chip ag">공격 ' + A.pct + '%</span>' : '') +
       (S.set ? '<span class="chip">목표 폐기율 ' + Math.round(S.set.waste * 1000) / 10 + '%</span>' : '') +
       (S.set && S.set.adjusts.filter((a) => a.date === (day && day.recoDay)).length ? '<span class="chip ag">행사 추가 ' + S.set.adjusts.filter((a) => a.date === day.recoDay).length + '건</span>' : '') +
       (S.pending && !V.past ? '<span class="chip" title="공격형 증가분·작업량 %는 새벽 계산에서 확정됩니다">임시 재계산</span>' : '') +
       (S.user.role === '관리자' ? '<button class="btn small" id="abtn">생산 조정</button>' : '') +
       '<button class="btn small" id="fbtn">계산식 보기</button></div>' +
+      tabs + stNote +
       '<div class="recowrap">' + block('제빵', '제빵류') + block('제과', '제과류') + '</div>' +
-      (extra.length ? '<div class="recosec"><div class="rechead"><b>시트에 줄이 없는 품목</b></div><table class="recotable"><tbody>' +
-        extra.map((i) => line('', i.name, i)).join('') + '</tbody></table></div>' : '');
+      (extra.length && extraBody ? '<div class="recosec"><div class="rechead"><b>시트에 줄이 없는 품목</b></div><table class="recotable"><tbody>' +
+        extraBody + '</tbody></table></div>' : '');
+    document.querySelectorAll('#v-reco .stab').forEach((b) => { b.onclick = () => { S.store = b.dataset.st; renderReco(); }; });
     $('#fbtn').onclick = openFormula;
     if ($('#abtn')) $('#abtn').onclick = openAdjust;
     if ($('#dsel')) $('#dsel').onchange = (e) => { S.view = e.target.value === targetDay() ? '' : e.target.value; renderReco(); };
