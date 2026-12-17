@@ -1,7 +1,7 @@
 // 대시보드 화면. 데이터는 로그인 후 서버(data.get)에서만 받는다. 화면에 넣는 문자열은 모두 esc() 처리.
 (function () {
   const $ = (s, el) => (el || document).querySelector(s);
-  const S = { data: null, answers: [], user: null, tab: 'reco', open: {}, q: '', popOnly: false, issueType: '' };
+  const S = { set: null, data: null, answers: [], user: null, tab: 'reco', open: {}, q: '', popOnly: false, issueType: '' };
   const WD = ['일', '월', '화', '수', '목', '금', '토'];
   const CHOICE = { same: '같은 품목', discontinued: '단종', paused: '일시단종', exclude: '제외', free: '주관식' };
   const fmt = (v) => (v == null ? '<span class="na">-</span>' : Number(v).toLocaleString('ko-KR'));
@@ -19,8 +19,79 @@
     if (!d.ok) { $('#banner').innerHTML = '<b>' + esc(Api.msg(d.error)) + '</b>'; return; }
     S.data = d.data;
     S.answers = a.ok ? a.answers : [];
+    const st = await Api.call('settings.get');
+    if (st.ok) S.set = st;
+    recalc();
     renderBanner();
     renderAll();
+    setInterval(pollSettings, 30000);   // 다른 관리자가 바꾼 값을 30초 안에 반영
+  }
+
+  // ───── 생산 조정(관리자가 바꾼 목표 폐기율·행사 추가수량으로 추천을 바로 다시 계산) ─────
+  // 새벽 계산도 같은 값을 읽는다. 아래는 그 사이에 화면에서 바로 보이게 하는 임시 재계산이다(공격형 증가분과 작업량 %는 새벽에 확정).
+  function targetDay() { const x = S.data.items.find((i) => i.recoDay); return x ? x.recoDay : ''; }
+  function recalc() {
+    const d = S.data, set = S.set;
+    if (!set) return;
+    const w = set.waste, day = targetDay();
+    const adds = {};
+    set.adjusts.filter((a) => a.date === day).forEach((a) => { adds[a.item] = (adds[a.item] || 0) + a.qty; });
+    let baked = 0, now = 0;
+    d.items.forEach((i) => {
+      if (!i._o) i._o = { baked: i.recoAddQty || 0 };
+      baked += i._o.baked; now += adds[i.name] || 0;
+      const c = i.recoCalc;
+      if (!c) return;
+      const parts = {}; let tot = c.fixed || 0;
+      Object.keys(c.exp).forEach((k) => { parts[k] = Math.ceil(c.exp[k] / (1 - w)); });
+      if (parts['성수'] != null) parts['성수'] += adds[i.name] || 0;
+      Object.keys(parts).forEach((k) => { tot += parts[k]; });
+      if (c.fixed) parts['납품'] = c.fixed;
+      i.recoQty = tot;
+      i.recoSheet = (i.recoWithDeliv || i.deliveryOnly) ? tot : parts['성수'];
+      if (!i.deliveryOnly) i.recoParts = parts;
+      i.recoAddQty = adds[i.name] || 0;
+      i.aggrQty = tot + (i.aggrAdd || 0);
+      i.aggrSheet = i.recoSheet + (i.aggrAdd ? (i.recoWithDeliv ? i.aggrAdd : ((i.aggrParts || {})['성수'] || 0)) : 0);
+    });
+    const L = d.labor || {}, A = L.aggr;
+    if (A && L.headcount && L.typical) {
+      const g = (i) => i.gongsu || 0;
+      const base = d.items.reduce((t, i) => t + (i.recoQty || 0) * g(i), 0);
+      const ag = d.items.reduce((t, i) => t + (i.aggrQty || 0) * g(i), 0);
+      A.baseTotal = Math.round(base * 10) / 10; A.total = Math.round(ag * 10) / 10;
+      A.basePct = Math.round(base / L.headcount / L.typical.median * 100);
+      A.pct = Math.round(ag / L.headcount / L.typical.median * 100);
+    }
+    S.pending = Math.abs(w - (d.cfg ? d.cfg['목표폐기율'] : w)) > 1e-9 || baked !== now;
+  }
+  async function pollSettings() {
+    if (!S.data || document.hidden) return;
+    const st = await Api.call('settings.get');
+    if (!st.ok || (S.set && st.version === S.set.version)) return;
+    S.set = st; recalc(); renderReco(); renderItems();
+    if (!$('#adjdlg').classList.contains('hidden')) openAdjust();
+  }
+  function openAdjust() {
+    const set = S.set || { waste: 0.05, adjusts: [] }, day = targetDay();
+    const names = (S.data.itemNames || []).slice().sort((a, b) => a.localeCompare(b, 'ko'));
+    const rows = set.adjusts.slice().sort((a, b) => a.date.localeCompare(b.date)).map((a) =>
+      '<tr><td>' + esc(a.date.slice(5).replace('-', '/')) + '</td><td style="text-align:left">' + esc(a.item) + '</td><td><b>' + (a.qty > 0 ? '+' : '') + a.qty + '</b></td><td style="text-align:left">' + esc(a.memo || '') + '</td><td class="note">' + esc(a.name) + '</td><td><button class="btn ghost small" data-adel="' + esc(a.id) + '">삭제</button></td></tr>').join('');
+    $('#adjbody').innerHTML =
+      '<div class="fsec"><div class="ft">목표 폐기율</div><div class="fb"><form id="wf" class="inl"><input id="wv" type="number" step="0.5" min="0" max="30" value="' + (set.waste * 100) + '" style="width:80px"> % <button class="btn small">저장</button></form>' +
+      '<div class="note">전체 품목 공통. 바꾸면 모든 품목의 추천이 바로 다시 계산됩니다.' + (set.wasteBy ? ' (마지막 변경: ' + esc(set.wasteBy) + ')' : '') + '</div></div></div>' +
+      '<div class="fsec"><div class="ft">행사 추가수량</div><div class="fb"><form id="af" class="inl">' +
+      '<input id="ad" type="date" value="' + esc(day) + '" required> ' +
+      '<select id="ai" required><option value="">품목 선택</option>' + names.map((n) => '<option>' + esc(n) + '</option>').join('') + '</select> ' +
+      '<input id="aq" type="number" step="1" placeholder="수량(+/-)" style="width:100px" required> ' +
+      '<input id="am" type="text" placeholder="사유(예: 단체주문)" maxlength="100" style="width:160px"> <button class="btn small">추가</button></form>' +
+      '<div class="note">그 날짜의 그 품목 추천(성수 몫)에 그대로 더합니다. 빼려면 마이너스 수량.</div><div id="aerr2" class="err"></div>' +
+      (rows ? '<div class="scroll"><table><thead><tr><th>날짜</th><th>품목</th><th>수량</th><th>사유</th><th>입력</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '<div class="note">등록된 행사 추가수량이 없습니다.</div>') + '</div></div>';
+    $('#adjdlg').classList.remove('hidden');
+    const after = (r) => { if (!r.ok) { $('#aerr2').textContent = Api.msg(r.error); return; } S.set = r; recalc(); renderReco(); renderItems(); openAdjust(); };
+    $('#wf').onsubmit = async (e) => { e.preventDefault(); after(await Api.call('settings.waste', { value: Number($('#wv').value) / 100 })); };
+    $('#af').onsubmit = async (e) => { e.preventDefault(); after(await Api.call('adjust.add', { date: $('#ad').value, item: $('#ai').value, qty: Number($('#aq').value), memo: $('#am').value })); };
+    document.querySelectorAll('[data-adel]').forEach((b) => b.onclick = async () => { after(await Api.call('adjust.del', { id: b.dataset.adel })); });
   }
 
   function renderBanner() {
@@ -121,11 +192,16 @@
     const L = d.labor || {}, A = L.aggr || {};
     $('#v-reco').innerHTML = '<div class="recotop"><b class="recoday">' + (day ? esc(md(day.recoDay)) : '') + ' 생산 추천</b>' +
       (A.basePct != null ? '<span class="chip">기본 작업량 ' + A.basePct + '%</span><span class="chip ag">공격 ' + A.pct + '%</span>' : '') +
+      (S.set ? '<span class="chip">목표 폐기율 ' + Math.round(S.set.waste * 1000) / 10 + '%</span>' : '') +
+      (S.set && S.set.adjusts.filter((a) => a.date === (day && day.recoDay)).length ? '<span class="chip ag">행사 추가 ' + S.set.adjusts.filter((a) => a.date === day.recoDay).length + '건</span>' : '') +
+      (S.pending ? '<span class="chip" title="공격형 증가분·작업량 %는 새벽 계산에서 확정됩니다">임시 재계산</span>' : '') +
+      (S.user.role === '관리자' ? '<button class="btn small" id="abtn">생산 조정</button>' : '') +
       '<button class="btn small" id="fbtn">계산식 보기</button></div>' +
       '<div class="recowrap">' + block('제빵', '제빵류') + block('제과', '제과류') + '</div>' +
       (extra.length ? '<div class="recosec"><div class="rechead"><b>시트에 줄이 없는 품목</b></div><table class="recotable"><tbody>' +
         extra.map((i) => line('', i.name, i)).join('') + '</tbody></table></div>' : '');
     $('#fbtn').onclick = openFormula;
+    if ($('#abtn')) $('#abtn').onclick = openAdjust;
     document.querySelectorAll('#v-reco [data-copy]').forEach((b) => {
       b.onclick = async () => {
         const txt = secRows(b.dataset.copy).map((x) => (x.it && x.it.recoQty != null ? (x.it.recoSheet != null ? x.it.recoSheet : x.it.recoQty) : '')).join('\n');
@@ -137,7 +213,8 @@
 
   // ───── 계산식 보기(모든 계산식과 현재 설정값) ─────
   function openFormula() {
-    const d = S.data, c = d.cfg || {}, m = d.model || {}, L = d.labor || {}, A = L.aggr || {}, T = m.trend || {};
+    const d = S.data, c = Object.assign({}, d.cfg || {}), m = d.model || {}, L = d.labor || {}, A = L.aggr || {}, T = m.trend || {};
+    if (S.set) c['목표폐기율'] = S.set.waste;
     const pct = (v) => Math.round(v * 100) + '%';
     const sec = (n, t, body) => '<div class="fsec"><div class="ft"><span class="fn">' + n + '</span>' + t + '</div><div class="fb">' + body + '</div></div>';
     const html =
@@ -338,6 +415,8 @@
     };
   });
   $('#fx').onclick = () => $('#fdlg').classList.add('hidden');
+  $('#adjx').onclick = () => $('#adjdlg').classList.add('hidden');
+  $('#adjdlg').onclick = (e) => { if (e.target.id === 'adjdlg') $('#adjdlg').classList.add('hidden'); };
   $('#fdlg').onclick = (e) => { if (e.target.id === 'fdlg') $('#fdlg').classList.add('hidden'); };
   $('#out').onclick = () => { Auth.clear(); location.replace('login.html'); };
   $('#pwbtn').onclick = () => $('#pwdlg').classList.remove('hidden');
