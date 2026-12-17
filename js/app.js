@@ -1,7 +1,7 @@
 // 대시보드 화면. 데이터는 로그인 후 서버(data.get)에서만 받는다. 화면에 넣는 문자열은 모두 esc() 처리.
 (function () {
   const $ = (s, el) => (el || document).querySelector(s);
-  const S = { set: null, data: null, answers: [], user: null, tab: 'reco', open: {}, q: '', popOnly: false, issueType: '' };
+  const S = { view: '', set: null, data: null, answers: [], user: null, tab: 'reco', open: {}, q: '', popOnly: false, issueType: '' };
   const WD = ['일', '월', '화', '수', '목', '금', '토'];
   const CHOICE = { same: '같은 품목', discontinued: '단종', paused: '일시단종', exclude: '제외', free: '주관식' };
   const fmt = (v) => (v == null ? '<span class="na">-</span>' : Number(v).toLocaleString('ko-KR'));
@@ -34,36 +34,47 @@
     const d = S.data, set = S.set;
     if (!set) return;
     const w = set.waste, day = targetDay();
-    const adds = {};
-    set.adjusts.filter((a) => a.date === day).forEach((a) => { adds[a.item] = (adds[a.item] || 0) + a.qty; });
     let baked = 0, now = 0;
-    d.items.forEach((i) => {
-      if (!i._o) i._o = { baked: i.recoAddQty || 0 };
-      baked += i._o.baked; now += adds[i.name] || 0;
-      const c = i.recoCalc;
-      if (!c) return;
-      const parts = {}; let tot = c.fixed || 0;
-      Object.keys(c.exp).forEach((k) => { parts[k] = Math.ceil(c.exp[k] / (1 - w)); });
-      if (parts['성수'] != null) parts['성수'] += adds[i.name] || 0;
-      Object.keys(parts).forEach((k) => { tot += parts[k]; });
-      if (c.fixed) parts['납품'] = c.fixed;
-      i.recoQty = tot;
-      i.recoSheet = (i.recoWithDeliv || i.deliveryOnly) ? tot : parts['성수'];
-      if (!i.deliveryOnly) i.recoParts = parts;
-      i.recoAddQty = adds[i.name] || 0;
-      i.aggrQty = tot + (i.aggrAdd || 0);
-      i.aggrSheet = i.recoSheet + (i.aggrAdd ? (i.recoWithDeliv ? i.aggrAdd : ((i.aggrParts || {})['성수'] || 0)) : 0);
-    });
-    const L = d.labor || {}, A = L.aggr;
-    if (A && L.headcount && L.typical) {
-      const g = (i) => i.gongsu || 0;
-      const base = d.items.reduce((t, i) => t + (i.recoQty || 0) * g(i), 0);
-      const ag = d.items.reduce((t, i) => t + (i.aggrQty || 0) * g(i), 0);
-      A.baseTotal = Math.round(base * 10) / 10; A.total = Math.round(ag * 10) / 10;
-      A.basePct = Math.round(base / L.headcount / L.typical.median * 100);
-      A.pct = Math.round(ag / L.headcount / L.typical.median * 100);
-    }
+    const apply = (list, dayStr, L, track) => {
+      const adds = {};
+      set.adjusts.filter((a) => a.date === dayStr).forEach((a) => { adds[a.item] = (adds[a.item] || 0) + a.qty; });
+      list.forEach((i) => {
+        if (!i._o) i._o = { baked: i.recoAddQty || 0 };
+        if (track) { baked += i._o.baked; now += adds[i.name] || 0; }
+        const c = i.recoCalc;
+        if (!c) return;
+        const parts = {}; let tot = c.fixed || 0;
+        Object.keys(c.exp).forEach((k) => { parts[k] = Math.ceil(c.exp[k] / (1 - w)); });
+        if (parts['성수'] != null) parts['성수'] += adds[i.name] || 0;
+        Object.keys(parts).forEach((k) => { tot += parts[k]; });
+        if (c.fixed) parts['납품'] = c.fixed;
+        i.recoQty = tot;
+        i.recoSheet = (i.recoWithDeliv || i.deliveryOnly) ? tot : parts['성수'];
+        if (!i.deliveryOnly) i.recoParts = parts;
+        i.recoAddQty = adds[i.name] || 0;
+        i.aggrQty = tot + (i.aggrAdd || 0);
+        i.aggrSheet = i.recoSheet + (i.aggrAdd ? (i.recoWithDeliv ? i.aggrAdd : ((i.aggrParts || {})['성수'] || 0)) : 0);
+      });
+      const A = L && L.aggr;
+      if (A && L.headcount && L.typical) {
+        const g = (i) => i.gongsu || 0;
+        const base = list.reduce((t, i) => t + (i.recoQty || 0) * g(i), 0);
+        const ag = list.reduce((t, i) => t + (i.aggrQty || 0) * g(i), 0);
+        A.baseTotal = Math.round(base * 10) / 10; A.total = Math.round(ag * 10) / 10;
+        A.basePct = Math.round(base / L.headcount / L.typical.median * 100);
+        A.pct = Math.round(ag / L.headcount / L.typical.median * 100);
+      }
+    };
+    apply(d.items, day, d.labor || {}, true);
+    (d.pastDays || []).forEach((p) => apply(p.items, p.day, p.labor, false));
     S.pending = Math.abs(w - (d.cfg ? d.cfg['목표폐기율'] : w)) > 1e-9 || baked !== now;
+  }
+  // 지금 보고 있는 날(기본은 최신 D+2, 날짜 선택기로 D+2보다 앞 날짜도 볼 수 있다)
+  function currentView() {
+    const d = S.data;
+    const p = S.view && (d.pastDays || []).find((x) => x.day === S.view);
+    if (p) return { items: p.items, day: p.day, labor: p.labor, weather: p.weather, past: true };
+    return { items: d.items, day: targetDay(), labor: d.labor || {}, weather: d.weather, past: false };
   }
   async function pollSettings() {
     if (!S.data || document.hidden) return;
@@ -155,17 +166,17 @@
 
   // ───── 생산 추천(성수 생산내역 시트와 같은 순서) ─────
   function renderReco() {
-    const d = S.data;
+    const d = S.data, V = currentView();
     const by = {};
-    d.items.forEach((i) => { by[i.name] = i; });
+    V.items.forEach((i) => { by[i.name] = i; });
     const used = new Set();
     const rows = (d.sheetRows || []).map((r) => {
       const it = by[r.item];
       if (it) used.add(it.name);
       return { r, it };
     });
-    const extra = d.items.filter((i) => !used.has(i.name) && i.recoQty != null);   // 시트에 줄이 없는 품목은 맨 아래
-    const day = d.items.find((i) => i.recoDay);
+    const extra = V.items.filter((i) => !used.has(i.name) && i.recoQty != null);   // 시트에 줄이 없는 품목은 맨 아래
+    const day = { recoDay: V.day };
     const secRows = (sec) => rows.filter((x) => x.r.sec === sec && x.r.sold !== false);   // 이번 달 판매 기록이 없는 시트 줄은 뺀다
     const line = (no, name, it) => {
       if (!it || it.recoQty == null) {
@@ -180,7 +191,7 @@
       return '<tr class="rr"><td class="no">' + no + '</td><td class="nm">' + (it.popular ? '<span class="star">★</span> ' : '') + esc(name) + '</td>' +
         '<td class="q">' + fmt(it.recoQty) + '</td>' +
         '<td class="q ag' + (it.aggrAdd ? ' up' : '') + '">' + fmt(it.aggrQty != null ? it.aggrQty : it.recoQty) + '</td>' +
-        '<td class="sub">' + split + (it.aggrAdd ? '<span class="pill ok">공격 +' + fmt(it.aggrAdd) + '</span> <span class="note">' + esc(it.aggrWhy) + '</span><br>' : '') + tags + (diff == null ? '' : '<span class="note">평균 공급 ' + fmt(Math.round(it.recoAvgSupply)) + ' 대비 </span><b class="' + (diff > 0 ? 'up' : diff < 0 ? 'down' : '') + '">' + (diff > 0 ? '+' : '') + diff + '</b>') + '</td></tr>';
+        '<td class="sub">' + split + actualTxt(it) + (it.aggrAdd ? '<span class="pill ok">공격 +' + fmt(it.aggrAdd) + '</span> <span class="note">' + esc(it.aggrWhy) + '</span><br>' : '') + tags + (diff == null ? '' : '<span class="note">평균 공급 ' + fmt(Math.round(it.recoAvgSupply)) + ' 대비 </span><b class="' + (diff > 0 ? 'up' : diff < 0 ? 'down' : '') + '">' + (diff > 0 ? '+' : '') + diff + '</b>') + '</td></tr>';
     };
     const block = (sec, title) => {
       const rs = secRows(sec);
@@ -189,12 +200,12 @@
         '<button class="btn ghost small" data-copy="' + sec + '">수량 복사</button></div>' +
         '<table class="recotable"><thead><tr><th></th><th></th><th>기본</th><th>공격</th><th></th></tr></thead><tbody>' + rs.map((x) => line(x.r.no, x.r.sheet, x.it)).join('') + '</tbody></table></div>';
     };
-    const L = d.labor || {}, A = L.aggr || {};
-    $('#v-reco').innerHTML = '<div class="recotop"><b class="recoday">' + (day ? esc(md(day.recoDay)) : '') + ' 생산 추천</b>' + weatherChip(d.weather) +
+    const L = V.labor || {}, A = L.aggr || {};
+    $('#v-reco').innerHTML = '<div class="recotop"><b class="recoday">' + (day ? esc(md(day.recoDay)) : '') + ' 생산 추천</b>' + daySelect(d, V) + weatherChip(V.weather) +
       (A.basePct != null ? '<span class="chip">기본 작업량 ' + A.basePct + '%</span><span class="chip ag">공격 ' + A.pct + '%</span>' : '') +
       (S.set ? '<span class="chip">목표 폐기율 ' + Math.round(S.set.waste * 1000) / 10 + '%</span>' : '') +
       (S.set && S.set.adjusts.filter((a) => a.date === (day && day.recoDay)).length ? '<span class="chip ag">행사 추가 ' + S.set.adjusts.filter((a) => a.date === day.recoDay).length + '건</span>' : '') +
-      (S.pending ? '<span class="chip" title="공격형 증가분·작업량 %는 새벽 계산에서 확정됩니다">임시 재계산</span>' : '') +
+      (S.pending && !V.past ? '<span class="chip" title="공격형 증가분·작업량 %는 새벽 계산에서 확정됩니다">임시 재계산</span>' : '') +
       (S.user.role === '관리자' ? '<button class="btn small" id="abtn">생산 조정</button>' : '') +
       '<button class="btn small" id="fbtn">계산식 보기</button></div>' +
       '<div class="recowrap">' + block('제빵', '제빵류') + block('제과', '제과류') + '</div>' +
@@ -202,6 +213,7 @@
         extra.map((i) => line('', i.name, i)).join('') + '</tbody></table></div>' : '');
     $('#fbtn').onclick = openFormula;
     if ($('#abtn')) $('#abtn').onclick = openAdjust;
+    if ($('#dsel')) $('#dsel').onchange = (e) => { S.view = e.target.value === targetDay() ? '' : e.target.value; renderReco(); };
     document.querySelectorAll('#v-reco [data-copy]').forEach((b) => {
       b.onclick = async () => {
         const txt = secRows(b.dataset.copy).map((x) => (x.it && x.it.recoQty != null ? (x.it.recoSheet != null ? x.it.recoSheet : x.it.recoQty) : '')).join('\n');
@@ -211,6 +223,17 @@
     });
   }
 
+  function daySelect(d, V) {
+    const days = (d.pastDays || []).map((p) => p.day);
+    if (!days.length) return '';
+    const cur = targetDay();
+    return '<select id="dsel" class="dsel">' + [cur].concat(days).map((x) => '<option value="' + esc(x) + '"' + (x === V.day ? ' selected' : '') + '>' + esc(md(x)) + (x === cur ? ' · 최신' : '') + '</option>').join('') + '</select>';
+  }
+  function actualTxt(it) {
+    const a = it.act;
+    if (!a) return '';
+    return '<span class="act">실제 생산 <b>' + (a.made == null ? '-' : Number(a.made).toLocaleString('ko-KR')) + '</b> · 판매 <b>' + (a.sold == null ? '-' : Number(a.sold).toLocaleString('ko-KR')) + '</b> · 폐기 <b>' + (a.waste == null ? '-' : Number(a.waste).toLocaleString('ko-KR')) + '</b></span><br>';
+  }
   function weatherChip(W) {
     if (!W || (W.temp == null && !W.sky)) return '';
     const t = W.tmin != null && W.tmax != null ? W.tmin + '~' + W.tmax + '℃' : (W.temp != null ? W.temp + '℃(평균)' : '');
