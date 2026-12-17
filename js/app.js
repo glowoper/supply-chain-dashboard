@@ -98,18 +98,23 @@
     const secRows = (sec) => rows.filter((x) => x.r.sec === sec);
     const line = (no, name, it) => {
       if (!it || it.recoQty == null) {
-        return '<tr class="rr off"><td class="no">' + no + '</td><td class="nm">' + esc(name) + '</td><td class="q">-</td><td class="q ag">-</td></tr>';
+        return '<tr class="rr off"><td class="no">' + no + '</td><td class="nm">' + esc(name) + '</td><td class="q">-</td><td class="q ag">-</td><td class="sub">' + (it ? '자료 부족' : '') + '</td></tr>';
       }
+      const diff = it.recoAvgSupply == null ? null : Math.round(it.recoQty - it.recoAvgSupply);
+      const tags = (it.deliveryOnly ? '<span class="pill wait">납품 전용</span> ' : '') +
+        (it.recoCut ? '<span class="pill warn">공수 -' + fmt(it.recoCut) + '</span> ' : '') +
+        (it.recoAddQty ? '<span class="pill ok">추가 +' + fmt(it.recoAddQty) + '</span> ' : '');
       return '<tr class="rr"><td class="no">' + no + '</td><td class="nm">' + (it.popular ? '<span class="star">★</span> ' : '') + esc(name) + '</td>' +
         '<td class="q">' + fmt(it.recoQty) + '</td>' +
-        '<td class="q ag' + (it.aggrAdd ? ' up' : '') + '">' + fmt(it.aggrQty != null ? it.aggrQty : it.recoQty) + '</td></tr>';
+        '<td class="q ag' + (it.aggrAdd ? ' up' : '') + '">' + fmt(it.aggrQty != null ? it.aggrQty : it.recoQty) + '</td>' +
+        '<td class="sub">' + (it.aggrAdd ? '<span class="pill ok">공격 +' + fmt(it.aggrAdd) + '</span> <span class="note">' + esc(it.aggrWhy) + '</span><br>' : '') + tags + (diff == null ? '' : '<span class="note">평균 공급 ' + fmt(Math.round(it.recoAvgSupply)) + ' 대비 </span><b class="' + (diff > 0 ? 'up' : diff < 0 ? 'down' : '') + '">' + (diff > 0 ? '+' : '') + diff + '</b>') + '</td></tr>';
     };
     const block = (sec, title) => {
       const rs = secRows(sec);
       if (!rs.length) return '';
       return '<div class="recosec"><div class="rechead"><b>' + title + '</b>' +
         '<button class="btn ghost small" data-copy="' + sec + '">수량 복사</button></div>' +
-        '<table class="recotable"><thead><tr><th></th><th></th><th>기본</th><th>공격</th></tr></thead><tbody>' + rs.map((x) => line(x.r.no, x.r.sheet, x.it)).join('') + '</tbody></table></div>';
+        '<table class="recotable"><thead><tr><th></th><th></th><th>기본</th><th>공격</th><th></th></tr></thead><tbody>' + rs.map((x) => line(x.r.no, x.r.sheet, x.it)).join('') + '</tbody></table></div>';
     };
     const L = d.labor || {}, A = L.aggr || {};
     $('#v-reco').innerHTML = '<div class="recotop"><b class="recoday">' + (day ? esc(md(day.recoDay)) : '') + ' 생산 추천</b>' +
