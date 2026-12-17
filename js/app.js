@@ -190,7 +190,7 @@
         '<table class="recotable"><thead><tr><th></th><th></th><th>기본</th><th>공격</th><th></th></tr></thead><tbody>' + rs.map((x) => line(x.r.no, x.r.sheet, x.it)).join('') + '</tbody></table></div>';
     };
     const L = d.labor || {}, A = L.aggr || {};
-    $('#v-reco').innerHTML = '<div class="recotop"><b class="recoday">' + (day ? esc(md(day.recoDay)) : '') + ' 생산 추천</b>' +
+    $('#v-reco').innerHTML = '<div class="recotop"><b class="recoday">' + (day ? esc(md(day.recoDay)) : '') + ' 생산 추천</b>' + weatherChip(d.weather) +
       (A.basePct != null ? '<span class="chip">기본 작업량 ' + A.basePct + '%</span><span class="chip ag">공격 ' + A.pct + '%</span>' : '') +
       (S.set ? '<span class="chip">목표 폐기율 ' + Math.round(S.set.waste * 1000) / 10 + '%</span>' : '') +
       (S.set && S.set.adjusts.filter((a) => a.date === (day && day.recoDay)).length ? '<span class="chip ag">행사 추가 ' + S.set.adjusts.filter((a) => a.date === day.recoDay).length + '건</span>' : '') +
@@ -209,6 +209,13 @@
         setTimeout(() => { b.textContent = '수량 복사'; }, 1500);
       };
     });
+  }
+
+  function weatherChip(W) {
+    if (!W || (W.temp == null && !W.sky)) return '';
+    const t = W.tmin != null && W.tmax != null ? W.tmin + '~' + W.tmax + '℃' : (W.temp != null ? W.temp + '℃(평균)' : '');
+    const icon = { 맑음: '☀', 구름많음: '⛅', 흐림: '☁', 비: '🌧', 눈: '❄', '비/눈': '🌨' }[W.sky] || '';
+    return '<span class="wchip" title="' + esc((W.source || '') + (W.note ? ' · ' + W.note : '')) + '">' + icon + ' ' + esc(W.sky || '') + (t ? ' · ' + esc(t) : '') + (W.source === '예보' ? ' <i>예보</i>' : ' <i>관측</i>') + '</span>';
   }
 
   // ───── 계산식 보기(모든 계산식과 현재 설정값) ─────

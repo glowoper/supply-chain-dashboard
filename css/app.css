@@ -110,3 +110,5 @@ b.down{color:var(--ok)}
 .recotable .split{color:#6b5a45;font-size:12px}.recotable .split b{font-weight:700;color:#4a3b28}
 
 .inl{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:6px}.inl input,.inl select{padding:6px 8px;border:1px solid var(--line,#ddd);border-radius:6px;font:inherit}
+
+.wchip{display:inline-block;padding:3px 10px;border-radius:14px;background:#eef3f7;color:#3b5368;font-size:13px}.wchip i{font-style:normal;color:#7b8c99;font-size:11px}
