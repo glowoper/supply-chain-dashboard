@@ -95,19 +95,21 @@
     });
     const extra = d.items.filter((i) => !used.has(i.name) && i.recoQty != null);   // 시트에 줄이 없는 품목은 맨 아래
     const day = d.items.find((i) => i.recoDay);
-    const secRows = (sec) => rows.filter((x) => x.r.sec === sec);
+    const secRows = (sec) => rows.filter((x) => x.r.sec === sec && x.r.sold !== false);   // 이번 달 판매 기록이 없는 시트 줄은 뺀다
     const line = (no, name, it) => {
       if (!it || it.recoQty == null) {
         return '<tr class="rr off"><td class="no">' + no + '</td><td class="nm">' + esc(name) + '</td><td class="q">-</td><td class="q ag">-</td><td class="sub">' + (it ? '자료 부족' : '') + '</td></tr>';
       }
-      const diff = it.recoAvgSupply == null ? null : Math.round(it.recoQty - it.recoAvgSupply);
+      const diff = it.recoAvgSupply == null ? null : Math.round((it.recoSheet != null ? it.recoSheet : it.recoQty) - it.recoAvgSupply);
+      const P = it.recoParts;
+      const split = P ? '<span class="split">' + ['성수', '더현대', '신촌', '납품'].filter((k) => P[k] != null && (k === '성수' || P[k] > 0)).map((k) => k + ' <b>' + fmt(P[k]) + '</b>').join(' · ') + '</span><br>' : '';
       const tags = (it.deliveryOnly ? '<span class="pill wait">납품 전용</span> ' : '') +
         (it.recoCut ? '<span class="pill warn">공수 -' + fmt(it.recoCut) + '</span> ' : '') +
         (it.recoAddQty ? '<span class="pill ok">추가 +' + fmt(it.recoAddQty) + '</span> ' : '');
       return '<tr class="rr"><td class="no">' + no + '</td><td class="nm">' + (it.popular ? '<span class="star">★</span> ' : '') + esc(name) + '</td>' +
         '<td class="q">' + fmt(it.recoQty) + '</td>' +
         '<td class="q ag' + (it.aggrAdd ? ' up' : '') + '">' + fmt(it.aggrQty != null ? it.aggrQty : it.recoQty) + '</td>' +
-        '<td class="sub">' + (it.aggrAdd ? '<span class="pill ok">공격 +' + fmt(it.aggrAdd) + '</span> <span class="note">' + esc(it.aggrWhy) + '</span><br>' : '') + tags + (diff == null ? '' : '<span class="note">평균 공급 ' + fmt(Math.round(it.recoAvgSupply)) + ' 대비 </span><b class="' + (diff > 0 ? 'up' : diff < 0 ? 'down' : '') + '">' + (diff > 0 ? '+' : '') + diff + '</b>') + '</td></tr>';
+        '<td class="sub">' + split + (it.aggrAdd ? '<span class="pill ok">공격 +' + fmt(it.aggrAdd) + '</span> <span class="note">' + esc(it.aggrWhy) + '</span><br>' : '') + tags + (diff == null ? '' : '<span class="note">평균 공급 ' + fmt(Math.round(it.recoAvgSupply)) + ' 대비 </span><b class="' + (diff > 0 ? 'up' : diff < 0 ? 'down' : '') + '">' + (diff > 0 ? '+' : '') + diff + '</b>') + '</td></tr>';
     };
     const block = (sec, title) => {
       const rs = secRows(sec);
@@ -126,7 +128,7 @@
     $('#fbtn').onclick = openFormula;
     document.querySelectorAll('#v-reco [data-copy]').forEach((b) => {
       b.onclick = async () => {
-        const txt = secRows(b.dataset.copy).map((x) => (x.it && x.it.recoQty != null ? x.it.recoQty : '')).join('\n');
+        const txt = secRows(b.dataset.copy).map((x) => (x.it && x.it.recoQty != null ? (x.it.recoSheet != null ? x.it.recoSheet : x.it.recoQty) : '')).join('\n');
         try { await navigator.clipboard.writeText(txt); b.textContent = '복사했습니다'; } catch (e) { window.prompt('아래 값을 복사하세요', txt); }
         setTimeout(() => { b.textContent = '수량 복사'; }, 1500);
       };

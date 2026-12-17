@@ -106,3 +106,5 @@ b.down{color:var(--ok)}
 .checks .ch{margin-bottom:6px}
 .chk-d{border-top:1px solid var(--line);padding:6px 0}
 .chk-d summary{cursor:pointer}
+
+.recotable .split{color:#6b5a45;font-size:12px}.recotable .split b{font-weight:700;color:#4a3b28}
