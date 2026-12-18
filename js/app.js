@@ -114,7 +114,7 @@
     return S.data.issues.filter((i) => !resolved(i.id));
   }
   function activeAnswers(id) { return S.answers.filter((a) => a.issueId === id && a.status !== '취소'); }
-  function resolved(id) { return activeAnswers(id).find((a) => a.choice !== 'free'); }
+  function resolved(id) { return activeAnswers(id).find((a) => a.choice !== 'free' || a.applied); /* 주관식은 반영일이 찍히면 처리됨 */ }
 
   function renderAll() {
     const n = openIssues().length;
@@ -366,8 +366,8 @@
     const open = list.filter((i) => !resolved(i.id)), done = list.filter((i) => resolved(i.id));
     $('#v-issues').innerHTML =
       '<div class="tools"><select id="itype"><option value="">전체 유형</option>' + types.map((t) => '<option' + (t === S.issueType ? ' selected' : '') + '>' + esc(t) + '</option>').join('') + '</select>' +
-      '<span class="note" style="align-self:center">답이 필요한 것 ' + open.length + '건 · 처리됨 ' + done.length + '건. 선택형 답은 바로 표시되고, 마스터 파일 반영은 다음 새벽 갱신에서 이뤄집니다.</span></div>' +
-      open.concat(done).map(issueCard).join('') || '<div class="card na">특이사항이 없습니다.</div>';
+      '<span class="note" style="align-self:center">답이 필요한 것 ' + open.length + '건. 선택형으로 답하면 목록에서 바로 사라지고, 마스터 파일 반영은 다음 새벽 갱신에서 이뤄집니다.</span></div>' +
+      open.map(issueCard).join('') || '<div class="card na">특이사항이 없습니다.</div>';
     const checks = S.data.checks || [];
     if (checks.length) {
       $('#v-issues').insertAdjacentHTML('afterbegin', '<div class="checks"><div class="ch"><b>데이터 점검</b> <span class="note">자동으로 찾은 이상한 입력 ' + checks.reduce((a, c) => a + c.rows.length, 0) + '건 (최근 14일)</span></div>' +
