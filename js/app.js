@@ -190,9 +190,12 @@
       const q = stQty(it);
       if (q == null) return '';
       const add = (it.aggrParts || {})[ST] || 0;
+      const av = (it.recoAvgParts || {})[ST];
+      const dv = av == null ? null : Math.round(q - av);
+      const avTxt = dv == null ? '' : '<span class="note">평균 ' + (ST === '성수' ? '공급 ' : '납품입고 ') + fmt(Math.round(av)) + ' 대비 </span><b class="' + (dv > 0 ? 'up' : dv < 0 ? 'down' : '') + '">' + (dv > 0 ? '+' : '') + dv + '</b>';
       return '<tr class="rr"><td class="no">' + no + '</td><td class="nm">' + (it.popular ? '<span class="star">★</span> ' : '') + esc(name) + '</td>' +
         '<td class="q">' + fmt(q) + '</td><td class="q ag' + (add ? ' up' : '') + '">' + fmt(q + add) + '</td>' +
-        '<td class="sub">' + stActTxt(it) + (add ? '<span class="pill ok">공격 +' + fmt(add) + '</span> ' : '') + (ST === '성수' && it.recoAddQty ? '<span class="pill ok">추가 +' + fmt(it.recoAddQty) + '</span> ' : '') + '</td></tr>';
+        '<td class="sub">' + stActTxt(it) + (add ? '<span class="pill ok">공격 +' + fmt(add) + '</span> ' : '') + (ST === '성수' && it.recoAddQty ? '<span class="pill ok">추가 +' + fmt(it.recoAddQty) + '</span> ' : '') + avTxt + '</td></tr>';
     };
     const line = (no, name, it) => {
       if (ST) return storeLine(no, name, it);
